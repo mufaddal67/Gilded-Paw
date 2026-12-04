@@ -1,0 +1,193 @@
+# How the card room is put together
+
+Everything the room needs is in this repo — no build step beyond Vite, no
+backend, no secret sauce. This file is the map for whoever adds the next table.
+
+## Source map
+
+```
+index.html            one page shell: manifest, icons, <div id="app">
+public/               copied to dist/ as-is
+  manifest.webmanifest  name, icons, standalone display
+  sw.js                 offline shell + runtime cache
+  icons/               192, 512, maskable 512, apple-touch 180
+src/main.js           header, chip-cage button, player picker, router
+src/pwa.js            production-only service-worker registration
+src/games.js          THE table registry: nav label, lobby card, mount()
+src/style.css         every style, mobile breakpoints at the bottom
+
+src/lib/              rules, maths, storage, audio — no DOM in here
+  cards.js            deck, crypto shuffle, rank names
+  evaluator.js        5-card ranking + best-five-of-seven
+  equity.js           Monte Carlo equity for the bots
+  blackjack.js        six-deck shoe, splits, doubles, insurance, payouts
+  holdem.js           blinds, betting rounds, side pots, showdown
+  draw.js             ante, draw, two betting rounds
+  strategy.js         basic-strategy chart for these blackjack rules
+  chips.js            denominations, snapChips(), chipStackHTML()
+  wallet.js           named player stacks (localStorage)
+  economy.js          daily streak + rewarded-ad grants (localStorage)
+  ads.js              AdMob bridge for the native shell
+  sound.js            synthesised card/chip/win audio
+
+src/ui/               one mountable screen per table, plus chrome
+  lobby.js  blackjack.js  holdem.js  draw.js
+  cage.js             chip cage: daily calendar, rewarded ad, house tick
+  adbreak.js          browser stand-in for a rewarded ad
+  broke.js            shared short-stack panel
+  dom.js              cardHTML, chipsHTML, bet controls, esc/fmt
+  characters.js       the animal avatars
+  celebrate.js        confetti + horn
+  sfx.js              deal sounds, timed to each card's animation
+
+worker/index.js       Freebuff Sites worker that serves dist/
+deploy.json           Sites deployment manifest
+```
+
+## The screen contract
+
+A screen is a function:
+
+```js
+export function mountThing(root, ctx) {
+  // render into root
+  return () => {
+    // optional cleanup: clear timers, drop listeners
+  }
+}
+```
+
+`ctx` is `{ wallet, navigate, openCage }`:
+
+- `wallet` — the current player's stack. `wallet.balance`, `wallet.set`,
+  `wallet.add`, `wallet.subscribe`. The header repaints itself on change.
+- `navigate(route)` — leave this screen and mount another. Passing the same
+  route re-mounts it (handy after topping up).
+- `openCage()` — opens the chip cage sheet over whatever is on screen.
+
+Screens rebuild `root.innerHTML` on each render and re-attach their own
+listeners; that is why cards can animate in fresh with `card.enter`.
+
+## Adding a table
+
+1. Put any new rules in `src/lib/` as plain functions and state. No DOM.
+2. Add a screen in `src/ui/` that exports `mountX(root, ctx)`.
+3. Add one entry to `GAMES` in `src/games.js`:
+   ```js
+   {
+     id: 'stud', nav: 'Stud', title: 'Seven-Card Stud',
+     tag: 'Table 7 · Fixed limit', blurb: '…', stat: '…', art: 'stud',
+     mount: mountStud,
+   }
+   ```
+4. Add a `.game-card` art case in `src/ui/lobby.js` if the artwork is new.
+5. Give it a CSS section; reuse `.felt`, `.seat`, `.card`, `.pchip`.
+
+The header nav, lobby grid and router all read `GAMES`, so nothing else needs
+touching. Keep the money honest: a player's stack may only change through
+`wallet.set` when they lose a bet or win a pot — no silent rebuys in the rules
+modules (the bots may rebuy; humans get the chip cage).
+
+## Chips and money
+
+- Denominations: **500 / 100 / 25 / 5**, smallest step **5**. Every legal bet
+  is composable from those, so `snapChips()` rounds to the grid and the piles
+  on the felt always add up to the number beside them.
+- `chipStackHTML(amount, { size: 'md' | 'sm' | 'xs', label })` prints clay
+  chips with their face value. Sizes are driven in CSS, so a phone gets bigger
+  chips without touching the markup.
+- New player: 1,000 chips. Profiles live in `localStorage`, no login.
+- `src/lib/economy.js` owns the daily calendar (seven days, day 7 pays 1,000,
+  missing a day resets the streak) and the rewarded-ad grants (500 chips, five
+  a day). Both are per player name.
+
+## Ads, and plugging in AdMob
+
+AdMob is a native Android/iOS SDK — a browser cannot load it. The app therefore
+talks to a two-line bridge that a WebView shell installs on `window`:
+
+```js
+window.GildedPawAds = {
+  // Resolve true only when the SDK reports the reward was earned.
+  async showRewarded(placement) { … }
+}
+```
+
+`src/lib/ads.js` detects `GildedPawAds` (or `AdMobBridge`) and calls it. With
+no bridge — the plain web build — the cage shows `src/ui/adbreak.js`, a
+five-second stand-in, so the whole flow is testable in a browser.
+
+Capacitor shell with `@capacitor-community/admob`:
+
+```js
+import { AdMob } from '@capacitor-community/admob'
+
+window.GildedPawAds = {
+  async showRewarded(placement) {
+    await AdMob.prepareRewardVideoAd({ adId: 'ca-app-pub-…/…' })
+    const item = await AdMob.showRewardVideoAd()
+    return { rewarded: !!item, placement }
+  },
+}
+```
+
+Notes for the live build:
+
+- Award chips only from the `rewarded` result, never optimistically.
+- Load and show the ad only after the player taps the button.
+- Use Google's **test ad unit IDs** until the app is published; live IDs on a
+  test device can get the account suspended.
+- The daily cap (five) lives in `economy.js`; keep it there so the UI and the
+  payout cannot disagree.
+- Nothing here charges money or pays out cash; the cage is play money only.
+
+## Storage keys
+
+| Key | Shape | Owner |
+| --- | --- | --- |
+| `gilded-paw.players.v1` | `{ active, players: { name: { chips } } }` | `wallet.js` |
+| `gilded-paw.rewards.v1` | `{ name: { streak, lastClaim, adsDay, adsUsed } }` | `economy.js` |
+| `gilded-paw.sound.v1` | `'on' \| 'off'` | `sound.js` |
+| `gilded-paw.wallet.v1` | legacy single number, migrated into "Guest" | `wallet.js` |
+
+## Phone sizing
+
+The target is a 390 × 844 phone; 360-wide screens are the floor.
+
+- Cards scale off `--cw` (68 desktop → 54 ≤520 → 50 ≤400).
+- Chip faces are 22 px on desktop and 28 px on a phone (25 px under 381 px).
+  The `xs` seat-bet pile keeps its printed value on phones instead of hiding it.
+- Bet chips are 56 px rounds; everything actionable is at least 44 px.
+- `.holdem-felt` becomes a two-column grid below 1020 px, the header wraps its
+  nav to a second row below 760 px, and the brand keeps only its mark below
+  430 px.
+
+## PWA
+
+- `public/manifest.webmanifest` — standalone display, theme `#120b12`, 192/512
+  icons plus a maskable one with the artwork inside the 80% safe circle.
+- `public/sw.js` — installs the shell (`/`, `/index.html`, manifest, icons),
+  answers page navigations network-first with the cached shell as the offline
+  fallback, and serves hashed assets cache-first while refreshing them in the
+  background. The runtime cache is trimmed to 48 entries.
+- `src/pwa.js` registers the worker **only in a production build**, with
+  `updateViaCache: 'none'` so a new deploy is picked up on the next open.
+- Bump `VERSION` in `sw.js` when the caching logic itself changes; hashed
+  bundles make content changes self-invalidating.
+- Off-origin requests (Google Fonts) are left to the browser, so offline the
+  app falls back to its local font stack.
+
+To verify: `bun run build && bun run preview`, open the printed address, then
+stop the server and reload — the lobby and all three games still run.
+
+## Build and deploy
+
+```sh
+bun install
+bun run dev      # http://127.0.0.1:5174
+bun run build    # dist/
+```
+
+`deploy.json` serves `dist/` (including the manifest, icons and worker)
+through the Sites `ASSETS` binding, which is HTTPS — the requirement for
+installability.
