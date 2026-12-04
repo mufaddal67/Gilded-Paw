@@ -7,6 +7,11 @@ import { mountLobby } from './ui/lobby.js'
 import { createCage } from './ui/cage.js'
 import { GAMES } from './games.js'
 import { registerServiceWorker } from './pwa.js'
+import { session } from './lib/session.js'
+import { mountAccount } from './ui/account.js'
+import { mountFriends } from './ui/friends.js'
+import { mountOnline } from './ui/online.js'
+import { mountTable } from './ui/table.js'
 
 const app = document.querySelector('#app')
 
@@ -22,7 +27,14 @@ app.innerHTML = `
     </button>
     <nav class="nav" aria-label="Tables">
       ${GAMES.map((game) => `<button data-route="${game.id}">${esc(game.nav)}</button>`).join('')}
+      <button data-route="online">Online</button>
+      <button data-route="friends">Friends</button>
     </nav>
+    <button class="account-btn" id="account-btn" title="Online account">
+      <span class="account-face" id="account-face" aria-hidden="true">◇</span>
+      <span class="account-meta"><em>Online</em><strong id="account-name">Sign in</strong></span>
+      <span class="account-badge" id="account-badge" hidden>0</span>
+    </button>
     <button class="who" id="who" aria-haspopup="true" aria-expanded="false" title="Change player">
       <span class="who-face" aria-hidden="true">♠</span>
       <span class="who-meta"><em>Playing as</em><strong id="who-name">Guest</strong></span>
@@ -65,10 +77,18 @@ const whoInput = app.querySelector('#who-input')
 const whoList = app.querySelector('#who-list')
 const whoForm = app.querySelector('#who-form')
 const soundButton = app.querySelector('#sound-toggle')
+const accountButton = app.querySelector('#account-btn')
+const accountName = app.querySelector('#account-name')
+const accountFace = app.querySelector('#account-face')
+const accountBadge = app.querySelector('#account-badge')
 
 const screens = {
   lobby: mountLobby,
   ...Object.fromEntries(GAMES.map((game) => [game.id, game.mount])),
+  account: mountAccount,
+  friends: mountFriends,
+  online: mountOnline,
+  table: mountTable,
 }
 
 const cage = createCage({
@@ -82,6 +102,7 @@ const openCage = () => cage.open()
 
 let cleanup = null
 let route = 'lobby'
+let currentTable = null
 
 function paintWallet(balance) {
   walletValue.textContent = fmt(balance)
@@ -90,6 +111,16 @@ function paintWallet(balance) {
 
 function paintName() {
   whoName.textContent = wallet.name
+}
+
+function paintAccount() {
+  const user = session.user
+  accountName.textContent = user ? user.login : session.offline ? 'Offline' : 'Sign in'
+  accountFace.textContent = user ? user.login.slice(0, 1).toUpperCase() : '◇'
+  accountButton.classList.toggle('is-signed-in', Boolean(user))
+  const waiting = session.incoming.length + session.invites.length
+  accountBadge.textContent = String(waiting)
+  accountBadge.hidden = waiting === 0
 }
 
 function paintSound() {
@@ -127,10 +158,17 @@ function navigate(next) {
   if (cleanup) cleanup()
   view.innerHTML = ''
   route = next
-  cleanup = screens[next](view, { wallet, navigate, openCage }) ?? null
+  cleanup = screens[next](view, {
+    wallet, navigate, openCage, openTable, session, tableId: currentTable,
+  }) ?? null
   updateNav()
   paintWallet(wallet.balance)
   window.scrollTo({ top: 0 })
+}
+
+function openTable(tableId) {
+  currentTable = tableId
+  navigate('table')
 }
 
 function closeWho() {
@@ -193,6 +231,12 @@ soundButton.addEventListener('click', () => {
   sound.toggle()
   paintSound()
 })
+
+accountButton.addEventListener('click', () => navigate(session.user ? 'account' : 'account'))
+session.subscribe(paintAccount)
+paintAccount()
+session.refresh()
+session.startPolling()
 
 // Browsers only let audio start after a gesture; the first tap unlocks the room.
 document.addEventListener('pointerdown', () => sound.unlock(), { once: true })
