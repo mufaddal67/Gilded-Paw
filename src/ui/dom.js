@@ -2,6 +2,13 @@ import { SUIT_NAME, SUIT_SYMBOL, rankLabel } from '../lib/cards.js'
 
 export const fmt = (value) => Math.round(Number(value) || 0).toLocaleString('en-US')
 
+/** True while the player is typing in this screen, so polls must not repaint it. */
+export function typingInside(root) {
+  const el = document.activeElement
+  if (!el || !root.contains(el)) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'
+}
+
 export function esc(text) {
   return String(text).replace(/[&<>"']/g, (char) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
