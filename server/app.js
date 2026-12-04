@@ -3,6 +3,8 @@
 // accounts, friends, invites and tables logic runs in production and locally.
 import { ensureSchema } from './schema.js'
 import * as bj from './blackjack.js'
+import * as holdem from './holdem.js'
+import * as drawPoker from './draw.js'
 import { HttpError, bad, unauthorized, notFound } from './errors.js'
 
 const SESSION_COOKIE = 'gp_session'
@@ -13,7 +15,7 @@ const PASSWORD_MIN = 8
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const PRESENCE_MS = 30_000
 const TABLE_TTL = 6 * 60 * 60 * 1000
-const PLAYABLE = new Set(['blackjack'])
+const ENGINES = { blackjack: bj, holdem, draw: drawPoker }
 
 const text = new TextEncoder()
 
@@ -150,10 +152,16 @@ export function createApp({ db }) {
   async function signup(request, body) {
     const login = String(body.login ?? '').trim()
     const password = String(body.password ?? '')
-    if (!LOGIN_RE.test(login)) throw bad('Use 3–18 letters, numbers, dots, dashes or underscores.')
-    if (password.length < PASSWORD_MIN) throw bad(`Passwords need at least ${PASSWORD_MIN} characters.`)
-    if (password.length > 200) throw bad('That password is too long.')
-    if (await findUserByLogin(login)) throw bad('That login is taken. Try another.')
+    if (!LOGIN_RE.test(login)) {
+      throw bad('Usernames are 3–18 letters, numbers, dots, dashes or underscores.', 'login')
+    }
+    if (password.length < PASSWORD_MIN) {
+      throw bad(`Passwords need at least ${PASSWORD_MIN} characters.`, 'password')
+    }
+    if (password.length > 200) throw bad('That password is too long.', 'password')
+    if (await findUserByLogin(login)) {
+      throw bad(`The username “${login}” is already taken. Pick another one.`, 'login')
+    }
 
     const id = crypto.randomUUID()
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
@@ -171,9 +179,9 @@ export function createApp({ db }) {
     const password = String(body.password ?? '')
     throttle(`${loginName.toLowerCase()}|${clientIp(request)}`)
     const row = await findUserByLogin(loginName)
-    if (!row) throw bad('Wrong login or password.')
+    if (!row) throw bad('No player goes by that username.', 'login')
     const check = await hashPassword(password, row.salt)
-    if (!sameSecret(check, row.pass_hash)) throw bad('Wrong login or password.')
+    if (!sameSecret(check, row.pass_hash)) throw bad('That password is not right for this username.', 'password')
 
     const session = await newSession(request, row.id)
     await db.run('UPDATE users SET last_seen = ? WHERE id = ?', [Date.now(), row.id])
@@ -317,6 +325,29 @@ export function createApp({ db }) {
     await db.run('UPDATE tables SET state = ?, updated_at = ? WHERE id = ?', [encoded, state.updated, table.id])
   }
 
+  const engineOf = (table) => ENGINES[table.game] ?? bj
+
+  /**
+   * Poker keeps every player's table stack in the table state, so the account
+   * row has to follow it after each action. Blackjack moves chips itself when
+   * a bet is placed or a round settles.
+   */
+  async function syncStacks(state) {
+    for (const [id, seat] of Object.entries(state.seats ?? {})) {
+      if (typeof seat.stack !== 'number') continue
+      await db.run('UPDATE users SET chips = ? WHERE id = ?', [Math.max(0, Math.round(seat.stack)), id])
+    }
+  }
+
+  /** Refreshes a table's display stacks from the account rows between hands. */
+  async function syncSeatsFromAccounts(game, state, players) {
+    const engine = ENGINES[game]
+    if (!engine?.join) return
+    for (const player of players) {
+      engine.join(state, { id: player.id, login: player.login, chips: player.chips })
+    }
+  }
+
   /** Nobody should lose a stake because someone closed the tab mid-hand. */
   async function autoStand(table, state) {
     let guard = 0
@@ -335,13 +366,16 @@ export function createApp({ db }) {
 
   async function joinTable(request, tableId, user) {
     const table = await tableRow(tableId)
+    const engine = engineOf(table)
     const already = await db.first('SELECT seat FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
     if (already) {
       await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [Date.now(), tableId, user.id])
       return table
     }
     const seated = await members(tableId)
-    if (seated.length >= bj.MAX_SEATS) throw bad('That table is full.')
+    if (seated.length >= engine.MAX_SEATS) {
+      throw bad(engine.MAX_SEATS === 2 ? 'That table is heads-up and already full.' : 'That table is full.')
+    }
     const taken = new Set(seated.map((p) => p.seat))
     let seat = 0
     while (taken.has(seat)) seat++
@@ -351,7 +385,8 @@ export function createApp({ db }) {
       [tableId, user.id, seat, now, now],
     )
     const state = JSON.parse(table.state)
-    bj.seatOf(state, user.id)
+    if (table.game === 'blackjack') bj.seatOf(state, user.id)
+    else engine.join(state, { id: user.id, login: user.login, chips: user.chips })
     await saveState(table, state)
     return table
   }
@@ -361,6 +396,37 @@ export function createApp({ db }) {
     await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [now, table.id, user.id])
     const players = await members(table.id)
     const state = JSON.parse(table.state)
+    const engine = engineOf(table)
+
+    if (table.game !== 'blackjack') {
+      state.game = table.game
+      if (state.phase === 'waiting') await syncSeatsFromAccounts(table.game, state, players)
+      if (engine.autoAct?.(state)) {
+        await saveState(table, state)
+        await syncStacks(state)
+      }
+      const view = engine.publicState(state, user.id)
+      return {
+        id: table.id,
+        code: table.code,
+        game: table.game,
+        hostId: table.host_id,
+        you: user.id,
+        minBet: engine.MIN_BET,
+        maxBet: engine.MAX_BET,
+        maxSeats: engine.MAX_SEATS,
+        players: players.map((p) => ({
+          id: p.id,
+          login: p.login,
+          chips: p.chips,
+          seat: p.seat,
+          online: now - p.updated_at < PRESENCE_MS,
+          host: p.id === table.host_id,
+        })),
+        ...view,
+      }
+    }
+
     await autoStand(table, state)
     const view = bj.publicState(state)
     return {
@@ -387,7 +453,8 @@ export function createApp({ db }) {
   async function createTable(request, body) {
     const user = await requireUser(request)
     const game = String(body.game ?? 'blackjack')
-    if (!PLAYABLE.has(game)) throw bad('That table opens in a later update. Blackjack is live.')
+    const engine = ENGINES[game]
+    if (!engine) throw bad('That table opens in a later update. Blackjack, hold’em and five-card draw are live.')
 
     let code = ''
     for (let i = 0; i < 8 && !code; i++) {
@@ -401,7 +468,7 @@ export function createApp({ db }) {
     const now = Date.now()
     await db.run(
       'INSERT INTO tables (id, code, game, host_id, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, code, game, user.id, JSON.stringify(bj.freshState()), now, now],
+      [id, code, game, user.id, JSON.stringify(engine.freshState()), now, now],
     )
     await joinTable(request, id, user)
     const table = await tableRow(id)
@@ -431,7 +498,7 @@ export function createApp({ db }) {
         hostId: table.host_id,
         mine: players.some((p) => p.id === user.id),
         players: players.map((p) => ({ login: p.login, online: Date.now() - p.updated_at < PRESENCE_MS })),
-        open: players.length < bj.MAX_SEATS,
+        open: players.length < (ENGINES[table.game]?.MAX_SEATS ?? bj.MAX_SEATS),
       }
     }
     return json(200, {
@@ -462,14 +529,20 @@ export function createApp({ db }) {
     const table = await tableRow(tableId)
     const players = await members(tableId)
     const state = JSON.parse(table.state)
-    bj.dropSeat(state, user.id)
-    await db.run('DELETE FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
-
-    if (state.phase === 'acting' && state.turn === user.id) {
-      state.turn = state.order.find((id) => id !== user.id && state.seats[id] && !state.seats[id].done) ?? null
-      if (!state.turn) state.phase = 'dealer'
+    if (table.game === 'blackjack') {
+      bj.dropSeat(state, user.id)
+      await db.run('DELETE FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
+      if (state.phase === 'acting' && state.turn === user.id) {
+        state.turn = state.order.find((id) => id !== user.id && state.seats[id] && !state.seats[id].done) ?? null
+        if (!state.turn) state.phase = 'dealer'
+      }
+      if (state.phase === 'dealer') await finishRound(table, state)
+    } else {
+      await db.run('DELETE FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
+      engineOf(table).leave?.(state, user.id)
+      delete state.seats[user.id]
+      await syncStacks(state)
     }
-    if (state.phase === 'dealer') await finishRound(table, state)
 
     const remaining = players.filter((p) => p.id !== user.id)
     if (!remaining.length) {
@@ -500,6 +573,7 @@ export function createApp({ db }) {
   async function bet(request, tableId, body) {
     const user = await requireUser(request)
     const table = await tableRow(tableId)
+    if (table.game !== 'blackjack') throw bad('Poker bets go in when it is your turn, not before the deal.')
     const member = await db.first('SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
     if (!member) throw bad('Sit at the table first.')
     const state = JSON.parse(table.state)
@@ -514,6 +588,17 @@ export function createApp({ db }) {
     if (table.host_id !== user.id) throw bad('Only the host deals.')
     const players = await members(tableId)
     const state = JSON.parse(table.state)
+
+    if (table.game !== 'blackjack') {
+      const engine = engineOf(table)
+      if (state.phase !== 'waiting' && state.phase !== 'showdown') throw bad('Finish this hand first.')
+      if (players.length !== 2) throw bad('Online poker is heads-up — invite one friend to the table.')
+      engine.startHand(state, players.map((p) => ({ id: p.id, login: p.login, chips: p.chips })))
+      await saveState(table, state)
+      await syncStacks(state)
+      return json(200, { table: await tableView(request, table, user) })
+    }
+
     const bets = []
     for (const player of players) {
       const seat = state.seats[player.id]
@@ -532,9 +617,33 @@ export function createApp({ db }) {
     const user = await requireUser(request)
     const table = await tableRow(tableId)
     const state = JSON.parse(table.state)
+
+    if (table.game !== 'blackjack') {
+      const engine = engineOf(table)
+      if (state.phase === 'draw') throw bad('The draw is on — choose your discards.')
+      engine.act(state, user.id, {
+        type: String(body.type ?? body.action ?? ''),
+        to: body.to ?? body.amount,
+      })
+      await saveState(table, state)
+      await syncStacks(state)
+      return json(200, { table: await tableView(request, table, user) })
+    }
+
     bj.act(state, user.id, String(body.action ?? ''))
     if (state.phase === 'dealer') await finishRound(table, state)
     await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  async function discardCards(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    if (table.game !== 'draw') throw bad('Only five-card draw has a draw.')
+    const state = JSON.parse(table.state)
+    drawPoker.discard(state, user.id, body.indices)
+    await saveState(table, state)
+    await syncStacks(state)
     return json(200, { table: await tableView(request, table, user) })
   }
 
@@ -597,6 +706,7 @@ export function createApp({ db }) {
       if (method === 'POST' && action === 'bet') return bet(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'deal') return deal(request, tableId)
       if (method === 'POST' && action === 'act') return act(request, tableId, await readBody(request))
+      if (method === 'POST' && action === 'draw') return discardCards(request, tableId, await readBody(request))
     }
 
     const inviteMatch = path.match(/^\/api\/invites\/([A-Za-z0-9-]+)\/(accept|decline)$/)
@@ -612,7 +722,8 @@ export function createApp({ db }) {
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500
       if (status >= 500) console.error('[api]', error)
-      return json(status, { error: status >= 500 ? 'Something went wrong at the table.' : error.message })
+      if (status >= 500) return json(status, { error: 'Something went wrong at the table.' })
+      return json(status, { error: error.message, ...(error.field ? { field: error.field } : {}) })
     }
   }
 

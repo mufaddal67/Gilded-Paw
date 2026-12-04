@@ -1554,6 +1554,16 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   font-family: inherit;
 }
 .account-form input:focus, .inline-form input:focus { border-color: var(--gold); }
+.account-form input.has-error { border-color: rgba(224, 105, 95, 0.75); background: rgba(224, 105, 95, 0.08); }
+.account-form input.has-error:focus { border-color: #e0695f; }
+.field-error {
+  margin: 0;
+  color: #ffc9c4;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+}
 .account-switch { color: var(--muted); font-size: 0.84rem; }
 .account-switch button { background: none; border: 0; color: var(--gold); font-size: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; }
@@ -1595,6 +1605,8 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .dealer-row .seat-cards { margin: 0; }
 .online-seats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .online-seat {
+  position: relative;
+  overflow: hidden;
   padding: 12px 14px;
   border: 1px solid rgba(231, 195, 116, 0.16);
   border-radius: 16px;
@@ -1618,6 +1630,50 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .invite-list { display: flex; flex-direction: column; gap: 8px; }
 .invite-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.86rem; }
 .seat-cards .card { --cw: 48px; }
+
+/* online poker */
+
+.poker-felt { gap: 12px; }
+.poker-top, .poker-bottom { display: flex; }
+.poker-bottom { justify-content: flex-end; }
+.poker-top .poker-seat { width: 100%; }
+.poker-bottom .poker-seat { width: min(100%, 340px); }
+.poker-seat { position: relative; overflow: hidden; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.poker-seat.is-folded { opacity: 0.72; }
+.poker-seat.is-folded .seat-cards { filter: grayscale(0.5); }
+.poker-board {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 16px 12px; border-radius: 22px;
+  background: radial-gradient(90% 120% at 50% 0%, rgba(231, 195, 116, 0.08), transparent 70%), rgba(6, 26, 18, 0.45);
+}
+.board-cards { display: flex; gap: 6px; min-height: 64px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.board-slot { width: 44px; height: 62px; border-radius: 8px; border: 1px dashed rgba(231, 195, 116, 0.2); }
+.pot-line { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; color: var(--muted); }
+.pot-line .chip-stack { min-height: 0; }
+.draw-centre { font-family: var(--font-display); color: var(--gold-bright); font-size: 1rem; letter-spacing: 0.04em; }
+.seat-action { font-size: 0.72rem; color: var(--gold); font-weight: 600; }
+.seat-bet { display: inline-flex; align-items: center; gap: 4px; }
+.pick-card { padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; transition: transform 140ms ease; }
+.pick-card .card { --cw: 48px; }
+.pick-card:hover { transform: translateY(-4px); }
+.pick-card.is-picked { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--gold); border-radius: 10px; }
+.pick-card.is-picked .card { opacity: 0.55; }
+.bet-stack { margin: 4px 0 12px; min-height: 34px; display: flex; align-items: center; }
+.bet-stack .chip-stack { min-height: 0; }
+.chip-add { font-variant-numeric: tabular-nums; }
+.result-summary { color: var(--gold-bright); font-size: 0.92rem; margin: 0 0 12px; }
+
+/* per-seat win pop */
+.seat-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti-bit {
+  position: absolute; top: -12px; left: var(--x); width: 6px; height: 9px; border-radius: 1px;
+  background: var(--c); opacity: 0; animation: seat-pop 1200ms ease-out var(--d) forwards;
+}
+@keyframes seat-pop {
+  0% { transform: translate(0, -10px) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(var(--dx), 130px) rotate(540deg); opacity: 0; }
+}
 
 @media (max-width: 1020px) {
   .room-grid { grid-template-columns: 1fr; }

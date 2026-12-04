@@ -9,8 +9,15 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
-- Online Hold'em and online five-card draw (the room currently deals online
-  blackjack only).
+- Online heads-up Hold'em and five-card draw at the same tables as blackjack
+  (`server/holdem.js`, `server/draw.js`, `server/poker.js`, `src/ui/poker.js`).
+  One friend per side, host starts the hand, hole cards stay on the server and
+  a folded hand is shown.
+- Blackjack betting: the panel shows your online balance and your chips on the
+  felt, chip buttons build a bet from real denominations, and Clear takes it
+  back. Bets are validated against the minimum, the maximum and your stack.
+- Win confetti on the seat that won, in every online game — including the
+  opponent's seat when they take your chips.
 - Table chat between hands.
 - Deploying on Freebuff Sites: the Worker path there still needs a D1 database
   bound as `DB`; Vercel is covered by the entry below.

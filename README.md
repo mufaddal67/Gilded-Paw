@@ -1,9 +1,10 @@
 # The Gilded Paw — Card Room
 
 A play-money card room in the browser: blackjack, three-handed Texas Hold'em
-and five-card draw against a computer, or against friends at a server-dealt
-online blackjack table. Vanilla JS + Vite, a small serverless API for accounts
-and online play, no purchases. Deploys to Vercel straight from this repo.
+and five-card draw against a computer, or against friends at server-dealt
+online blackjack and heads-up poker tables. Vanilla JS + Vite, a small
+serverless API for accounts and online play, no purchases. Deploys to Vercel
+straight from this repo.
 
 ![The lobby](docs/screenshot.png)
 
@@ -81,7 +82,15 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
 - **Online blackjack** — the server owns the shoe, the bets and the payouts.
   Hit or stand, one hand per seat, up to four seats, dealer stands on all 17s,
   naturals pay 3:2. Splits, doubles and insurance stay at the single-player
-  tables for now.
+  tables for now. Every seat shows its chip stack, your balance and a bet you
+  can build from real chip denominations.
+- **Online Hold'em** — heads-up no-limit: blinds 10/20, four betting rounds,
+  all-ins, split pots, button alternates each hand. The host starts the hand
+  once a second player sits.
+- **Online five-card draw** — heads-up: ante 20, one draw each (tap the cards
+  to trade), then two betting rounds.
+- **Hidden cards** — poker hole cards never leave the server until a showdown,
+  except a folded hand, which is always shown.
 
 Online chips are separate from the browser stack: 1,000 to start, stored on the
 server, touched only by online tables. The chip cage still tops up the local
@@ -136,7 +145,7 @@ Any Node 20+ host works the same way: `server/app.js` speaks `Request` /
 
 ## What is not here yet
 
-- Online Hold'em and online five-card draw — only blackjack is dealt online.
+- Online blackjack splits, doubles and insurance (single-player only).
 - Table chat between hands.
 - Password reset and profile pictures; the room has logins, not profiles.
 

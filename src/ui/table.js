@@ -1,6 +1,8 @@
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { cardHTML, esc, fmt } from './dom.js'
+import { chipStackHTML } from '../lib/chips.js'
+import { createPokerView, seatConfettiHTML } from './poker.js'
 
 const RESULT_LABEL = {
   win: 'Wins',
@@ -13,7 +15,9 @@ const RESULT_LABEL = {
 
 const cardOf = (card) => ({ rank: card.r, suit: card.s })
 
-/** A live online blackjack table. The server deals; this screen only paints. */
+const BET_CHIPS = [10, 25, 100, 500]
+
+/** A live online table. The server deals; this screen only paints. */
 export function mountTable(root, ctx) {
   const tableId = ctx.tableId
   let view = null
@@ -21,6 +25,8 @@ export function mountTable(root, ctx) {
   let busy = false
   let lastPaint = ''
   let stop = false
+  let celebratedRound = 0
+  const poker = createPokerView()
 
   if (!tableId) {
     root.innerHTML = '<section class="screen"><article class="panel empty-panel"><h2>No table selected</h2><p>Pick one from the online menu.</p><button class="btn gold" data-goto="online">Online tables</button></article></section>'
@@ -28,13 +34,20 @@ export function mountTable(root, ctx) {
     return () => {}
   }
 
-  function seatRow(player) {
+  const isPoker = () => view && view.game !== 'blackjack'
+
+  function me() {
+    return view?.players.find((player) => player.id === view.you) ?? null
+  }
+
+  function seatRow(player, popping) {
     const seat = view.seats[player.id] ?? { cards: [], bet: 0, result: null, delta: 0, total: null }
     const isTurn = view.phase === 'acting' && view.turn === player.id
     const mine = player.id === view.you
     return `<div class="online-seat ${mine ? 'is-me' : ''} ${isTurn ? 'is-turn' : ''}">
+      ${popping ? seatConfettiHTML() : ''}
       <div class="seat-head">
-        <strong>${esc(player.login)}${player.host ? ' <span class="pill">host</span>' : ''}</strong>
+        <strong>${esc(player.login)}${player.host ? ' <span class="pill">host</span>' : ''}${mine ? ' <span class="pill">you</span>' : ''}</strong>
         <em>${fmt(player.chips)} chips${player.online ? '' : ' · away'}</em>
       </div>
       <div class="seat-cards">
@@ -43,13 +56,14 @@ export function mountTable(root, ctx) {
       </div>
       <div class="seat-foot">
         <span>${seat.bet ? `Bet ${fmt(seat.bet)}` : 'No bet'}</span>
+        ${seat.bet ? `<span class="seat-bet">${chipStackHTML(seat.bet, { size: 'xs' })}</span>` : ''}
         ${seat.result ? `<span class="seat-result is-${esc(seat.result)}">${RESULT_LABEL[seat.result] ?? esc(seat.result)} ${seat.delta ? `${seat.delta > 0 ? '+' : ''}${fmt(seat.delta)}` : ''}</span>` : ''}
       </div>
     </div>`
   }
 
   function invitePanel() {
-    const seated = new Set(view.players.map((p) => p.login))
+    const seated = new Set(view.players.map((player) => player.login))
     const available = session.friends.filter((friend) => !seated.has(friend.login))
     if (!session.friends.length) {
       return '<p class="friend-empty">Add friends first, then invite them here.</p>'
@@ -61,42 +75,104 @@ export function mountTable(root, ctx) {
     </div>`).join('')}</div>`
   }
 
-  function controls() {
-    if (!view.players.some((p) => p.id === view.you)) {
-      return `<p class="fine-print">Spectating. Reload the online menu to take a seat.</p>`
+  function blackjackFelt() {
+    // A settled round pops a little confetti on every seat that beat the house.
+    const popping = new Set()
+    if (view.phase === 'betting' && view.round > 0 && view.round !== celebratedRound) {
+      celebratedRound = view.round
+      for (const [id, seat] of Object.entries(view.seats)) {
+        if (seat.result === 'win' || seat.result === 'blackjack') popping.add(id)
+      }
+    }
+    return `<div class="felt online-felt">
+      <div class="dealer-row">
+        <div class="seat-head"><strong>The house</strong><em>${view.dealer.hidden ? 'hole card down' : `total ${view.dealer.total}`}</em></div>
+        <div class="seat-cards">
+          ${view.dealer.cards.map((card) => cardHTML(cardOf(card), { size: 'sm' })).join('')}
+          ${view.dealer.hidden ? cardHTML(null, { size: 'sm', back: true }) : ''}
+        </div>
+      </div>
+      <div class="online-seats">
+        ${view.players.map((player) => seatRow(player, popping.has(player.id))).join('') || '<p class="seat-empty">Nobody seated yet.</p>'}
+      </div>
+      <div class="room-log">${view.log.slice(-3).map((line) => `<span>${esc(line)}</span>`).join('')}</div>
+    </div>`
+  }
+
+  function blackjackControls() {
+    if (!me()) {
+      return '<p class="fine-print">Spectating. Reload the online menu to take a seat.</p>'
     }
     if (view.phase === 'acting') {
       if (view.turn === view.you) {
-        return `<div class="bet-controls">
-          <button class="btn ghost" data-act="stand">Stand</button>
-          <button class="btn gold" data-act="hit">Hit</button>
-        </div>`
+        return `<p class="bet-line">Your move</p>
+          <div class="bet-controls">
+            <button class="btn ghost" data-act="stand">Stand</button>
+            <button class="btn gold" data-act="hit">Hit</button>
+          </div>`
       }
-      return `<p class="fine-print">Waiting for ${esc(view.players.find((p) => p.id === view.turn)?.login ?? 'the table')}.</p>`
+      return `<p class="fine-print">Waiting for ${esc(view.players.find((player) => player.id === view.turn)?.login ?? 'the table')}.</p>`
     }
+
     const mySeat = view.seats[view.you] ?? { bet: 0 }
+    const myBet = mySeat.bet || 0
+    const balance = me()?.chips ?? 0
     const anyoneBet = Object.values(view.seats).some((seat) => seat.bet >= view.minBet)
     const isHost = view.you === view.hostId
-    return `<p class="bet-line">Your bet: <strong>${fmt(mySeat.bet || 0)}</strong></p>
-      <div class="bet-chips">
-        ${[10, 25, 50, 100].map((amount) => `<button class="btn ghost" data-bet="${amount}" ${busy ? 'disabled' : ''}>${amount}</button>`).join('')}
+    const add = (amount) => Math.min(balance, myBet + amount)
+
+    return `<div class="bet-read">
+        <span class="kicker">Your bet</span>
+        <strong>${fmt(myBet)}</strong>
+        <span class="muted">${fmt(balance)} online chips behind</span>
       </div>
-      ${isHost
-        ? `<button class="btn gold big" data-deal ${busy || !anyoneBet ? 'disabled' : ''}>${view.round ? 'Deal again' : 'Deal'}</button>
-           <p class="fine-print">${anyoneBet ? 'Bets are locked when you deal.' : 'Everyone needs a bet before the deal.'}</p>`
-        : '<p class="fine-print">The host deals when the bets are down.</p>'}`
+      <div class="bet-stack">${myBet > 0 ? chipStackHTML(myBet, { label: true }) : '<span class="muted">No chips on the felt yet</span>'}</div>
+      <div class="chip-buttons">
+        ${BET_CHIPS.map((amount) => `<button class="btn ghost chip-add" data-add="${amount}"
+            ${busy || balance < myBet + amount ? 'disabled' : ''}>+${amount}</button>`).join('')}
+        <button class="btn ghost chip-add" data-add="all" ${busy || balance <= myBet ? 'disabled' : ''}>All in</button>
+      </div>
+      <div class="bet-actions">
+        <button class="btn ghost" data-clear-bet ${busy || myBet === 0 ? 'disabled' : ''}>Clear bet</button>
+        ${isHost
+          ? `<button class="btn gold big" data-deal ${busy || !anyoneBet ? 'disabled' : ''}>${view.round ? 'Deal again' : 'Deal'}</button>`
+          : ''}
+      </div>
+      <p class="fine-print">Bets ${view.minBet}–${view.maxBet} online chips. ${anyoneBet
+        ? (isHost ? 'Bets are locked when you deal.' : 'The host deals when the bets are down.')
+        : 'Everyone needs a bet before the deal.'}</p>`
+  }
+
+  function rules() {
+    if (isPoker()) return `<ul class="rules">
+      <li>Heads-up: two players, one friend each side</li>
+      <li>${poker.rules(view)}</li>
+      <li>Hole cards stay hidden until the showdown — a folded hand is shown</li>
+      <li>45 seconds on the clock, then the table checks or folds for you</li>
+    </ul>`
+    return `<ul class="rules">
+      <li>Bets ${view.minBet}–${view.maxBet} online chips</li>
+      <li>Dealer stands on all 17s, naturals pay 3:2</li>
+      <li>Up to ${view.maxSeats} seats · one hand each</li>
+      <li>Standing pat for 45 seconds stands you automatically</li>
+    </ul>`
   }
 
   function paint() {
     if (!view) return
-    const key = JSON.stringify([view.phase, view.turn, view.round, view.seats, view.players, view.dealer])
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker?.hand, view.poker?.currentBet, view.poker?.result, view.poker?.legal])
     if (key === lastPaint) return
     lastPaint = key
+
+    const pokerView = isPoker()
+    const heading = pokerView
+      ? (view.poker.phase === 'showdown' ? 'Hand over' : view.poker.phase === 'draw' ? 'The draw' : 'Your move')
+      : view.phase === 'betting' ? 'Place your bet' : view.phase === 'acting' ? 'Your move' : 'Settling'
 
     root.innerHTML = `<section class="screen room-screen">
       <div class="room-head">
         <div>
-          <p class="kicker">Online · ${esc(view.game)} · table ${esc(view.code)}</p>
+          <p class="kicker">Online · ${esc(view.poker?.label ?? view.game)} · table ${esc(view.code)}</p>
           <h1>Table ${esc(view.code)}</h1>
         </div>
         <div class="room-head-actions">
@@ -105,23 +181,11 @@ export function mountTable(root, ctx) {
       </div>
       ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
       <div class="room-grid">
-        <div class="felt online-felt">
-          <div class="dealer-row">
-            <div class="seat-head"><strong>The house</strong><em>${view.dealer.hidden ? 'hole card down' : `total ${view.dealer.total}`}</em></div>
-            <div class="seat-cards">
-              ${view.dealer.cards.map((card) => cardHTML(cardOf(card), { size: 'sm' })).join('')}
-              ${view.dealer.hidden ? cardHTML(null, { size: 'sm', back: true }) : ''}
-            </div>
-          </div>
-          <div class="online-seats">
-            ${view.players.map(seatRow).join('') || '<p class="seat-empty">Nobody seated yet.</p>'}
-          </div>
-          <div class="room-log">${view.log.slice(-3).map((line) => `<span>${esc(line)}</span>`).join('')}</div>
-        </div>
+        ${pokerView ? poker.felt(view) : blackjackFelt()}
         <aside class="room-side">
           <article class="panel">
-            <h2>${view.phase === 'betting' ? 'Place your bet' : view.phase === 'acting' ? 'Your move' : 'Settling'}</h2>
-            ${controls()}
+            <h2>${heading}</h2>
+            ${pokerView ? poker.side(view, busy) : blackjackControls()}
           </article>
           <article class="panel">
             <h2>Invite a friend</h2>
@@ -130,12 +194,7 @@ export function mountTable(root, ctx) {
           </article>
           <article class="panel">
             <h2>House rules</h2>
-            <ul class="rules">
-              <li>Bets ${view.minBet}–${view.maxBet} online chips</li>
-              <li>Dealer stands on all 17s, naturals pay 3:2</li>
-              <li>Up to ${view.maxSeats} seats · one hand each</li>
-              <li>Standing pat for 45 seconds stands you automatically</li>
-            </ul>
+            ${rules()}
           </article>
         </aside>
       </div>
@@ -145,8 +204,29 @@ export function mountTable(root, ctx) {
     root.querySelectorAll('[data-invite]').forEach((button) => {
       button.addEventListener('click', () => send('/api/invites', { login: button.dataset.invite, tableId }))
     })
-    root.querySelectorAll('[data-bet]').forEach((button) => {
-      button.addEventListener('click', () => send(`/api/tables/${tableId}/bet`, { amount: Number(button.dataset.bet) }))
+
+    if (pokerView) {
+      poker.wire(root, {
+        deal: () => send(`/api/tables/${tableId}/deal`, {}),
+        act: (action) => send(`/api/tables/${tableId}/act`, action),
+        draw: (indices) => send(`/api/tables/${tableId}/draw`, { indices }),
+        repaint: () => { lastPaint = ''; paint() },
+      }, view)
+      return
+    }
+
+    root.querySelectorAll('[data-add]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const myBet = view.seats[view.you]?.bet ?? 0
+        const balance = me()?.chips ?? 0
+        const amount = button.dataset.add === 'all'
+          ? balance
+          : Math.min(balance, myBet + Number(button.dataset.add))
+        send(`/api/tables/${tableId}/bet`, { amount })
+      })
+    })
+    root.querySelector('[data-clear-bet]')?.addEventListener('click', () => {
+      send(`/api/tables/${tableId}/bet`, { amount: 0 })
     })
     root.querySelector('[data-deal]')?.addEventListener('click', () => send(`/api/tables/${tableId}/deal`, {}))
     root.querySelectorAll('[data-act]').forEach((button) => {
@@ -164,7 +244,7 @@ export function mountTable(root, ctx) {
         view = data.table
         lastPaint = ''
         session.touchChips()
-      } else {
+      } else if (body.login) {
         error = 'Invite sent.'
       }
       if (body.login) {

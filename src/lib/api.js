@@ -1,10 +1,12 @@
 // Thin wrapper over the room's JSON API. Cookies carry the session, so every
 // call is same-origin with credentials.
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, field = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    /** The input the server blamed ('login' or 'password'), when it said. */
+    this.field = field
   }
 }
 
@@ -21,6 +23,6 @@ export async function api(path, { method = 'GET', body } = {}) {
     throw new ApiError(0, 'The room is offline. Check your connection.')
   }
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, data?.error ?? 'The room did not answer.')
+  if (!response.ok) throw new ApiError(response.status, data?.error ?? 'The room did not answer.', data?.field ?? null)
   return data
 }

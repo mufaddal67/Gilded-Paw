@@ -30,11 +30,13 @@ export function mountOnline(root, ctx) {
     })
   }
 
+  const GAME_LABEL = { blackjack: 'Blackjack', holdem: "Hold'em", draw: 'Five-card draw' }
+
   function tableCard(table, canJoin) {
     const names = table.players.map((p) => esc(p.login)).join(', ') || 'empty'
     return `<div class="friend-row">
       <div class="friend-who">
-        <strong>Table ${esc(table.code)}</strong>
+        <strong>${esc(GAME_LABEL[table.game] ?? 'Table')} · ${esc(table.code)}</strong>
         <em>${names}${table.open ? '' : ' · full'}</em>
       </div>
       <div class="friend-actions">
@@ -64,16 +66,18 @@ export function mountOnline(root, ctx) {
     return `<div class="friends-grid">
       <article class="panel">
         <h2>Start a table</h2>
-        <p class="panel-lede">A fresh blackjack table with a short join code. Your online chips sit down with you.</p>
+        <p class="panel-lede">A fresh table with a short join code. Your online chips sit down with you.</p>
         <div class="online-actions">
-          <button class="btn gold big" data-create ${busy ? 'disabled' : ''}>Deal a new blackjack table</button>
+          <button class="btn gold big" data-create="blackjack" ${busy ? 'disabled' : ''}>Blackjack table</button>
+          <button class="btn" data-create="holdem" ${busy ? 'disabled' : ''}>Heads-up Hold'em</button>
+          <button class="btn" data-create="draw" ${busy ? 'disabled' : ''}>Heads-up five-card draw</button>
         </div>
         <form class="inline-form" data-join>
           <input name="code" maxlength="6" placeholder="Table code" autocapitalize="characters" autocomplete="off" required />
           <button class="btn" type="submit" ${busy ? 'disabled' : ''}>Join by code</button>
         </form>
-        <p class="fine-print">Online blackjack is hit-or-stand, one hand per seat, dealer stands on 17. Splits,
-        doubles and insurance stay at the single-player tables for now.</p>
+        <p class="fine-print">Blackjack seats up to four, hit-or-stand against the house. The two poker tables
+        are heads-up: invite one friend, then the host starts the hand.</p>
       </article>
 
       <article class="panel">
@@ -87,11 +91,12 @@ export function mountOnline(root, ctx) {
       </article>
 
       <article class="panel how-panel">
-        <h2>Coming to the online room</h2>
+        <h2>At the online tables</h2>
         <ul class="rules">
-          <li><strong>Online Hold'em</strong> — betting rounds and side pots over the wire.</li>
-          <li><strong>Online five-card draw</strong> — one draw, two streets, friends only.</li>
-          <li><strong>Table chat</strong> — a line of banter between hands.</li>
+          <li><strong>Hold'em</strong> — blinds 10 / 20, four betting rounds, all-ins and split pots.</li>
+          <li><strong>Five-card draw</strong> — ante 20, one draw, two betting rounds.</li>
+          <li><strong>Hidden cards</strong> — hole cards stay down until a showdown or a fold.</li>
+          <li><strong>Table chat</strong> — coming in a later update.</li>
         </ul>
       </article>
     </div>`
@@ -101,11 +106,13 @@ export function mountOnline(root, ctx) {
     shell(body())
     if (!session.user) return
 
-    root.querySelector('[data-create]')?.addEventListener('click', () => run(async () => {
-      const { table } = await api('/api/tables', { method: 'POST', body: { game: 'blackjack' } })
-      leaving = true
-      ctx.openTable(table.id)
-    }))
+    root.querySelectorAll('[data-create]').forEach((button) => {
+      button.addEventListener('click', () => run(async () => {
+        const { table } = await api('/api/tables', { method: 'POST', body: { game: button.dataset.create } })
+        leaving = true
+        ctx.openTable(table.id)
+      }))
+    })
 
     root.querySelector('[data-join]')?.addEventListener('submit', async (event) => {
       event.preventDefault()

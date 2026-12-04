@@ -4,8 +4,11 @@ import { esc, fmt, typingInside } from './dom.js'
 /** Sign in, create an account, or look at the one you already have. */
 export function mountAccount(root, ctx) {
   let mode = 'login'
-  let error = ''
+  // `error` is what came back from the room: { message, field } where field is
+  // 'login' or 'password' when the server could tell which input was wrong.
+  let error = null
   let busy = false
+  const draft = { login: '', password: '' }
 
   root.innerHTML = '<section class="screen account-screen"><div class="account-wrap"></div></section>'
   const wrap = root.querySelector('.account-wrap')
@@ -28,22 +31,29 @@ export function mountAccount(root, ctx) {
 
   function form() {
     const creating = mode === 'signup'
+    const blamed = (field) => (error?.field === field ? ' has-error' : '')
+    const fieldError = (field) =>
+      error?.field === field ? `<p class="field-error" role="alert">${esc(error.message)}</p>` : ''
     return `<div class="account-card">
-      <p class="kicker">${creating ? 'New member' : 'Welcome back'}</p>
+      <p class="kicker">${creating ? 'Sign up with a username' : 'Welcome back'}</p>
       <h1>${creating ? 'Join the room' : 'Sign in'}</h1>
       <p class="account-hint">${creating
-        ? 'Pick a login your friends can find you by. No email, no purchases, just a seat.'
-        : 'Your login and password open your online chips, friends and invites.'}</p>
+        ? 'Pick a username your friends can find you by: 3 to 18 letters, numbers, dots, dashes or underscores. No email, no purchases, just a seat.'
+        : 'Your username and password open your online chips, friends and invites.'}</p>
       <form class="account-form" data-form novalidate>
-        <label>Login
+        <label>${creating ? 'Username' : 'Login'}
           <input name="login" autocomplete="username" maxlength="18"
-                 autocapitalize="none" spellcheck="false" required placeholder="e.g. michael">
+                 autocapitalize="none" spellcheck="false" required placeholder="e.g. michael"
+                 class="${blamed('login').trim()}" value="${esc(draft.login)}"${blamed('login') ? ' aria-invalid="true"' : ''}>
+          ${fieldError('login')}
         </label>
         <label>Password
           <input name="password" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}"
-                 minlength="8" required placeholder="at least 8 characters">
+                 minlength="8" required placeholder="at least 8 characters"
+                 class="${blamed('password').trim()}" value="${esc(draft.password)}"${blamed('password') ? ' aria-invalid="true"' : ''}>
+          ${fieldError('password')}
         </label>
-        ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
+        ${error && !error.field ? `<p class="form-error" role="alert">${esc(error.message)}</p>` : ''}
         <button class="btn gold big" type="submit" ${busy ? 'disabled' : ''}>
           ${busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'}
         </button>
@@ -80,26 +90,33 @@ export function mountAccount(root, ctx) {
       const data = new FormData(formEl)
       const login = String(data.get('login') ?? '').trim()
       const password = String(data.get('password') ?? '')
+      draft.login = login
+      draft.password = password
       busy = true
-      error = ''
+      error = null
       render()
       try {
         if (mode === 'signup') await session.signup(login, password)
         else await session.login(login, password)
+        draft.login = ''
+        draft.password = ''
         busy = false
         render()
         ctx.navigate('friends')
       } catch (err) {
         busy = false
-        error = err?.message ?? 'Something went wrong.'
+        error = { message: err?.message ?? 'Something went wrong.', field: err?.field ?? null }
         render()
-        wrap.querySelector('input[name="login"]')?.focus()
+        const target = error.field === 'password' ? 'password' : 'login'
+        const input = wrap.querySelector(`input[name="${target}"]`)
+        input?.focus()
+        input?.select()
       }
     })
     wrap.querySelectorAll('[data-mode]').forEach((button) => {
       button.addEventListener('click', () => {
         mode = button.dataset.mode
-        error = ''
+        error = null
         render()
         wrap.querySelector('input[name="login"]')?.focus()
       })

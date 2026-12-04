@@ -42,7 +42,12 @@ export function dropSeat(state, userId) {
 
 export function placeBet(state, userId, amount, chips) {
   if (state.phase !== 'betting') throw bad('The cards are already out.')
-  const bet = Math.round(Number(amount))
+  const bet = Math.round(Number(amount) || 0)
+  // Zero takes the bet back off the felt; anything else has to clear the minimum.
+  if (bet === 0) {
+    seatOf(state, userId).bet = 0
+    return 0
+  }
   if (!Number.isFinite(bet) || bet < MIN_BET) throw bad(`The table minimum is ${MIN_BET}.`)
   if (bet > MAX_BET) throw bad(`The table maximum is ${MAX_BET}.`)
   if (bet > chips) throw bad('Not enough chips for that bet.')

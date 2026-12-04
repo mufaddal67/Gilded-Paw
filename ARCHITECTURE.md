@@ -97,7 +97,7 @@ modules (the bots may rebuy; humans get the chip cage).
 
 ## The online room
 
-Accounts, friends, invites and the live blackjack table are one small API. The
+Accounts, friends, invites and every live table are one small API. The
 same code runs in three places: `worker/index.js` binds it to D1 and the built
 assets (Freebuff Sites), `api/[...route].js` binds it to Turso/libSQL through
 `server/vercel.js` (Vercel), and `server/dev.js` binds it to `bun:sqlite` for
@@ -110,6 +110,9 @@ error.js             HttpError with a status and a player-safe message
 server/schema.js     the SQL schema, run once per process
 server/cards.js      shoe, hand values, compact { r, s } cards
 server/blackjack.js  round state, bets, turn order, dealer, settlement
+server/holdem.js     heads-up no-limit hold'em: blinds, streets, showdown
+server/draw.js       heads-up five-card draw: ante, one draw, two streets
+server/poker.js      shared poker helpers: deck, evaluator bridge, pot, refunds
 server/dev.js        bun:sqlite adapter + HTTP server on 127.0.0.1:8788
 server/libsql.js     Turso/libSQL adapter for the serverless deployment
 server/vercel.js     Node (req, res) <-> fetch bridge for the Vercel function
@@ -121,8 +124,17 @@ src/lib/session.js   signed-in player, friends, invites, 12-second refresh
 src/ui/account.js    sign in / create account / account card
 src/ui/friends.js    friends list, requests, invites
 src/ui/online.js     start a table, join by code, friends' tables
-src/ui/table.js      the live table: dealer, seats, bets, hit/stand, invites
+src/ui/table.js      the live table: dealer/seats shell, blackjack bets, invites
+src/ui/poker.js      the poker felt: hidden cards, board, draw picks, seat confetti
 ```
+
+Every game engine exports the same small surface — `freshState`, `MAX_SEATS`,
+`startHand`, `act`, `publicState(state, viewerId)`, optional `join`, `leave`,
+`autoAct` and `discard` — so `server/app.js` routes tables by `table.game`
+without knowing the rules. Poker keeps each seat's stack in the table state and
+`syncStacks` mirrors it onto the account row after every action; blackjack moves
+chips itself when a bet is placed or a round settles. `publicState` decides what
+a viewer may see: their own cards, a folded hand, or everything at showdown.
 
 Decisions worth keeping:
 
