@@ -59,6 +59,13 @@ function json(status, body, headers = {}) {
   })
 }
 
+/** The caller's address, whichever proxy sits in front (Cloudflare or Vercel). */
+function clientIp(request) {
+  const forwarded = request.headers.get('x-forwarded-for')
+  if (forwarded) return forwarded.split(',')[0].trim()
+  return request.headers.get('cf-connecting-ip') ?? 'local'
+}
+
 function readCookie(request, name) {
   const header = request.headers.get('cookie') ?? ''
   for (const part of header.split(';')) {
@@ -162,7 +169,7 @@ export function createApp({ db }) {
   async function login(request, body) {
     const loginName = String(body.login ?? '').trim()
     const password = String(body.password ?? '')
-    throttle(`${loginName.toLowerCase()}|${request.headers.get('cf-connecting-ip') ?? 'local'}`)
+    throttle(`${loginName.toLowerCase()}|${clientIp(request)}`)
     const row = await findUserByLogin(loginName)
     if (!row) throw bad('Wrong login or password.')
     const check = await hashPassword(password, row.salt)

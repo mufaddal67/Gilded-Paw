@@ -6,3 +6,7 @@ dist/
 
 # local online-room database
 server/.data/
+
+# vercel cli
+.vercel
+

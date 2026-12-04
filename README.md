@@ -2,8 +2,8 @@
 
 A play-money card room in the browser: blackjack, three-handed Texas Hold'em
 and five-card draw against a computer, or against friends at a server-dealt
-online blackjack table. Vanilla JS + Vite, a small Worker API for accounts and
-online play, no purchases.
+online blackjack table. Vanilla JS + Vite, a small serverless API for accounts
+and online play, no purchases. Deploys to Vercel straight from this repo.
 
 ![The lobby](docs/screenshot.png)
 
@@ -94,10 +94,41 @@ bun run dev:api  # API on 127.0.0.1:8788, database in server/.data/ (gitignored)
 bun run dev      # Vite on 127.0.0.1:5173, proxying /api to the API
 ```
 
-To put it online, the site is still static but the API needs the Worker and a
-D1 database bound as `DB` (Freebuff Sites: add a database, then deploy).
-Without that binding the online screens report the room as offline and every
-single-player table keeps working.
+The site itself is static; the API needs a SQLite database. Without one the
+online screens report the room as offline and every single-player table keeps
+working. See [Deploy on Vercel](#deploy-on-vercel).
+
+## Deploy on Vercel
+
+Vercel builds the site with Vite into `dist/` and runs `api/[...route].js` as a
+Node function for `/api/*`, so the repo deploys as it is: no build command to
+change, no migration to run — the function creates its tables on first use.
+
+The online room needs a hosted SQLite, so it is set up with **Turso** (libSQL).
+The code reads two environment variables, `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN`.
+
+1. On GitHub open your repo, then in Vercel choose **Add New… → Project** and
+   **Import** it. Vercel detects Vite; leave Build Command, Output Directory
+   (`dist`) and Install Command (`bun install`, read from `bun.lock`) alone.
+2. Add the database: in the project open **Storage** (or **Marketplace**),
+   choose **Turso**, create a free database and connect it to this project.
+   That writes both environment variables for Production and Preview.
+3. **Deploy**. The build takes about a minute.
+4. Open the deployment URL, create an account and start a table.
+
+No Turso yet? The first deploy still works: the tables, the bots and the chip
+cage are a plain static site, and only the online screens report the room as
+offline (the API answers `503`). Connect the database and redeploy to turn the
+room on.
+
+`vercel.json` pins the Vite preset, serves the service worker with
+`Cache-Control: no-cache` so a deploy's update is picked up, gives the manifest
+its content type and marks `/api/*` as `no-store`.
+
+Any Node 20+ host works the same way: `server/app.js` speaks `Request` /
+`Response`, and `server/vercel.js` shows the five lines of bridging a Node
+`(req, res)` handler needs.
 
 ## What is not here yet
 
@@ -131,10 +162,11 @@ bun run build      # dist/
 ```
 
 The build in `dist/` is plain static files, so any static host will serve the
-tables and the bots. `deploy.json` and `worker/index.js` are only used by
-Freebuff Sites (they hand the build to an `ASSETS` binding and route `/api`
-to the online room); on another host, the single-player app works without them
-and online play needs the Worker plus a D1 `DB` binding.
+tables and the bots. `vercel.json` plus `api/[...route].js` are the Vercel
+deployment described above. `deploy.json` and `worker/index.js` are only used by
+Freebuff Sites: the Worker serves the build from an `ASSETS` binding, routes
+`/api` to the same room through a D1 `DB` binding, and answers `503` without
+one.
 
 One caveat if you host on GitHub Pages: a project site lives under
 `/<repo>/`, and Vite writes absolute `/assets/...` paths, so add a

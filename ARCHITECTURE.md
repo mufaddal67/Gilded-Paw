@@ -98,9 +98,11 @@ modules (the bots may rebuy; humans get the chip cage).
 ## The online room
 
 Accounts, friends, invites and the live blackjack table are one small API. The
-same code runs in two places: `worker/index.js` binds it to D1 and the built
-assets, and `server/dev.js` binds it to `bun:sqlite` for local development
-(Vite proxies `/api` there).
+same code runs in three places: `worker/index.js` binds it to D1 and the built
+assets (Freebuff Sites), `api/[...route].js` binds it to Turso/libSQL through
+`server/vercel.js` (Vercel), and `server/dev.js` binds it to `bun:sqlite` for
+local development (Vite proxies `/api` there). Each host is one small adapter
+with `all` / `first` / `run`; nothing in `server/app.js` knows which one it has.
 
 ```
 server/app.js        routes, sessions, friends, invites, tables, chip payouts
@@ -109,6 +111,10 @@ server/schema.js     the SQL schema, run once per process
 server/cards.js      shoe, hand values, compact { r, s } cards
 server/blackjack.js  round state, bets, turn order, dealer, settlement
 server/dev.js        bun:sqlite adapter + HTTP server on 127.0.0.1:8788
+server/libsql.js     Turso/libSQL adapter for the serverless deployment
+server/vercel.js     Node (req, res) <-> fetch bridge for the Vercel function
+api/[...route].js    Vercel function: every /api/* request -> the room
+vercel.json          Vercel: Vite preset, dist/, cache headers
 worker/index.js      D1 adapter + ASSETS fallback for the site
 src/lib/api.js       fetch wrapper (ApiError carries the status)
 src/lib/session.js   signed-in player, friends, invites, 12-second refresh
@@ -236,6 +242,8 @@ bun run dev      # http://127.0.0.1:5174
 bun run build    # dist/
 ```
 
-`deploy.json` serves `dist/` (including the manifest, icons and worker)
-through the Sites `ASSETS` binding, which is HTTPS — the requirement for
-installability.
+Vercel is the zero-configuration host: it runs `vite build` into `dist/` and
+the function in `api/` for `/api/*`, and the site is `https://`, which is the
+requirement for installability. `deploy.json` is the Freebuff Sites manifest:
+it serves `dist/` (including the manifest, icons and worker) through the Sites
+`ASSETS` binding.

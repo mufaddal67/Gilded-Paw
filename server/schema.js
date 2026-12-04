@@ -58,17 +58,22 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, status)`,
 ]
 
-let ready = null
+// One promise per adapter: a process that talks to two databases (the test
+// harness does, a serverless instance normally does not) must not let the first
+// one's schema stand in for the second's.
+const ready = new WeakMap()
 
-/** Runs the schema once per process; every statement is idempotent. */
+/** Runs the schema once per database; every statement is idempotent. */
 export function ensureSchema(db) {
-  if (!ready) {
-    ready = (async () => {
+  let promise = ready.get(db)
+  if (!promise) {
+    promise = (async () => {
       for (const sql of STATEMENTS) await db.run(sql)
     })().catch((error) => {
-      ready = null
+      ready.delete(db)
       throw error
     })
+    ready.set(db, promise)
   }
-  return ready
+  return promise
 }

@@ -13,5 +13,8 @@
   },
   "devDependencies": {
     "vite": "^8.3.0"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
   }
 }

@@ -12,8 +12,26 @@ update; the commit for it is linked by message in the history.
 - Online Hold'em and online five-card draw (the room currently deals online
   blackjack only).
 - Table chat between hands.
-- Deploying the API: it needs a D1 database bound as `DB`; see
-  [README](README.md#online-play).
+- Deploying on Freebuff Sites: the Worker path there still needs a D1 database
+  bound as `DB`; Vercel is covered by the entry below.
+
+## 2026-12-04 — Deployable on Vercel
+
+- `api/[...route].js` — a Vercel Node function that answers `/api/*` with the
+  online room, so the repo deploys from GitHub without changing a build
+  command.
+- `server/vercel.js` — converts Vercel's `(req, res)` into the `Request` the
+  room already speaks (path, query string, JSON body, `Set-Cookie`), so no API
+  code had to learn a second shape.
+- `server/libsql.js` — a Turso/libSQL adapter for the same SQLite statements,
+  configured by `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. D1 and
+  `bun:sqlite` are untouched.
+- `vercel.json` — Vite preset, `dist/` output, `no-cache` for `/sw.js`, the
+  manifest content type, and `no-store` on `/api/*`.
+- Login throttling now keys on `x-forwarded-for` as well as
+  `cf-connecting-ip`, so it works behind either proxy.
+- With no database configured the site still deploys and plays against the
+  computer; the online screens show the room as offline.
 
 ## 2026-12-04 — Live online tables
 
