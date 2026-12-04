@@ -57,13 +57,20 @@ export function mountThing(root, ctx) {
 }
 ```
 
-`ctx` is `{ wallet, navigate, openCage }`:
+`ctx` is `{ wallet, navigate, openCage, openTable, session, tableId }`:
 
 - `wallet` — the current player's stack. `wallet.balance`, `wallet.set`,
   `wallet.add`, `wallet.subscribe`. The header repaints itself on change.
 - `navigate(route)` — leave this screen and mount another. Passing the same
   route re-mounts it (handy after topping up).
 - `openCage()` — opens the chip cage sheet over whatever is on screen.
+- `openTable(id)` / `tableId` — enters a live online table (the table screen
+  reads `ctx.tableId`).
+- `session` — the online identity store: `user`, `friends`, `invites`, and the
+  sign-in calls. See “The online room” below.
+
+Screens that fetch on a timer (friends, online, table) must not repaint while
+an input has focus; `typingInside(root)` in `src/ui/dom.js` guards that.
 
 Screens rebuild `root.innerHTML` on each render and re-attach their own
 listeners; that is why cards can animate in fresh with `card.enter`.
@@ -87,6 +94,47 @@ The header nav, lobby grid and router all read `GAMES`, so nothing else needs
 touching. Keep the money honest: a player's stack may only change through
 `wallet.set` when they lose a bet or win a pot — no silent rebuys in the rules
 modules (the bots may rebuy; humans get the chip cage).
+
+## The online room
+
+Accounts, friends, invites and the live blackjack table are one small API. The
+same code runs in two places: `worker/index.js` binds it to D1 and the built
+assets, and `server/dev.js` binds it to `bun:sqlite` for local development
+(Vite proxies `/api` there).
+
+```
+server/app.js        routes, sessions, friends, invites, tables, chip payouts
+error.js             HttpError with a status and a player-safe message
+server/schema.js     the SQL schema, run once per process
+server/cards.js      shoe, hand values, compact { r, s } cards
+server/blackjack.js  round state, bets, turn order, dealer, settlement
+server/dev.js        bun:sqlite adapter + HTTP server on 127.0.0.1:8788
+worker/index.js      D1 adapter + ASSETS fallback for the site
+src/lib/api.js       fetch wrapper (ApiError carries the status)
+src/lib/session.js   signed-in player, friends, invites, 12-second refresh
+src/ui/account.js    sign in / create account / account card
+src/ui/friends.js    friends list, requests, invites
+src/ui/online.js     start a table, join by code, friends' tables
+src/ui/table.js      the live table: dealer, seats, bets, hit/stand, invites
+```
+
+Decisions worth keeping:
+
+- **The server deals.** Cards, the shoe, turn order and payouts live in the
+  table's `state` column; the browser only sends `bet`, `deal`, `hit` and
+  `stand`. The hole card is not sent until the round settles.
+- **Chips move in one place.** `deal` subtracts each stake, `finishRound` pays
+  back `bet + delta` for every seat, so a round cannot mint or lose chips.
+- **A round always finishes.** Every table read first auto-stands a turn that
+  has been idle for 45 seconds, so a closed tab cannot strand a stake.
+- **Sessions are hashed tokens.** The cookie carries a random token; the
+  database stores its SHA-256, so a leaked row cannot be replayed. Passwords use
+  PBKDF2-SHA-256 (120k iterations, per-user salt).
+- **Invites are friends-only** and bound to a live table; the short code is the
+  shareable part.
+
+Online chips (`users.chips`) are separate from the browser stack in
+`localStorage`. The single-player tables never read or write the server one.
 
 ## Chips and money
 

@@ -1,0 +1,83 @@
+# Changelog
+
+Every change that landed on `main`, newest first. Each entry is one focused
+update; the commit for it is linked by message in the history.
+
+> The work before 4 December 2026 arrived in the repository's first commit
+> (`74b4586`), so it is recorded here as a single entry rather than split into
+> updates that never existed as commits.
+
+## Unreleased
+
+- Online Hold'em and online five-card draw (the room currently deals online
+  blackjack only).
+- Table chat between hands.
+- Deploying the API: it needs a D1 database bound as `DB`; see
+  [README](README.md#online-play).
+
+## 2026-12-04 — Live online tables
+
+- `server/blackjack.js` — server-dealt blackjack: six-deck shoe per table,
+  bets, turn order, dealer stands on all 17s, naturals pay 3:2, per-seat
+  results and chip deltas.
+- Turn clock: a seat that stands pat for 45 seconds is stood automatically, so a
+  closed tab cannot freeze the table or strand a stake.
+- `src/ui/table.js` — the live table: dealer row, seats with cards and totals,
+  chip buttons, Hit/Stand, host deal, invite panel and the table code.
+- Two-second polling for table state; results and the log stay on screen
+  between rounds.
+- `src/ui/online.js` — online menu: start a table, join by code, your tables,
+  friends' open tables, and what is coming next.
+- Invites: `POST /api/invites`, accept/decline from the friends screen, and an
+  invite badge on the account button.
+
+## 2026-12-04 — Friends menu
+
+- `src/ui/friends.js` — friends list with online dots and stacks, add by login,
+  incoming requests (accept/ignore), outgoing requests, and invites with
+  **Join** / **Not now**.
+- Friend requests are symmetric: asking someone who already asked you makes you
+  friends immediately. Removing a friend clears both directions.
+- One-click **Invite to blackjack** from a friend row: opens a table, sends the
+  invite, and drops you into it.
+- Invites are friends-only and tied to a live table; the short code still works
+  for anyone you send it to.
+
+## 2026-12-04 — Accounts and the sign-in screen
+
+- `server/` — a platform-neutral API: accounts, sessions, friends, tables and
+  invites, with a three-method SQL adapter.
+- Passwords are PBKDF2-SHA-256 (120,000 iterations, per-user salt); sessions are
+  random 256-bit tokens stored as SHA-256 hashes and sent as `HttpOnly`,
+  `SameSite=Lax` cookies. Login attempts are throttled.
+- `worker/index.js` — the Cloudflare Worker now routes `/api/*` to the API and
+  uses a D1 binding for storage, still serving the built site through `ASSETS`.
+- `server/dev.js` — the same API on `bun:sqlite` for local development, proxied
+  by Vite, so the whole feature is testable on 127.0.0.1.
+- `src/ui/account.js` — sign in, create an account, and the signed-in card
+  (login, online chips, sign out).
+- `src/lib/session.js` / `src/lib/api.js` — one session store for the header,
+  friends and online screens, refreshed every 12 seconds and after every table
+  action.
+- Screen polls no longer repaint while you are typing, so a background refresh
+  cannot wipe a half-typed login.
+
+## 2026-12-04 — Repository housekeeping
+
+- Project renamed to `gilded-paw` in `package.json`, with a description and
+  license field.
+- MIT `LICENSE`, `.gitattributes` (LF everywhere) and a README screenshot.
+- First commit of the finished single-player room.
+
+## Earlier — The Gilded Paw 1.0 (first commit `74b4586`)
+
+- Lobby, three tables and the shared chrome: blackjack with splits, doubles and
+  insurance; three-handed no-limit Hold'em with side pots; five-card draw with
+  an ante, one draw and two betting rounds.
+- Real shuffling (`crypto.getRandomValues` with rejection sampling), full hand
+  ranking, Monte Carlo bot equity, basic-strategy readout.
+- Per-name chip stacks in `localStorage`, the chip cage (daily streak and
+  rewarded-ad grants) and the synthesised card and chip sounds.
+- Installable PWA: manifest, maskable icons, service worker with an offline
+  shell, and production-only registration.
+- `ARCHITECTURE.md`, the source map and the screen contract.

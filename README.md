@@ -1,8 +1,9 @@
 # The Gilded Paw — Card Room
 
 A play-money card room in the browser: blackjack, three-handed Texas Hold'em
-and five-card draw against a computer. Vanilla JS + Vite, no backend, no
-accounts, no purchases.
+and five-card draw against a computer, or against friends at a server-dealt
+online blackjack table. Vanilla JS + Vite, a small Worker API for accounts and
+online play, no purchases.
 
 ![The lobby](docs/screenshot.png)
 
@@ -10,10 +11,14 @@ accounts, no purchases.
 
 ```sh
 bun install
-bun run dev      # http://127.0.0.1:5174
+bun run dev      # http://127.0.0.1:5173 — the tables
+bun run dev:api  # http://127.0.0.1:8788 — accounts, friends, online tables
 bun run build    # dist/
 bun run preview  # production build, needed to exercise the PWA
 ```
+
+`bun run dev` alone is enough for solo play; the online screens stay offline
+until the API is running too.
 
 ## Install it
 
@@ -59,17 +64,54 @@ open the **chip cage**:
 Chips are stored per player name in the browser — no login, no email. The
 smallest chip is 5, and every bet is built from 500 / 100 / 25 / 5.
 
+## Online play
+
+The online room is a handful of JSON endpoints in `server/`, served by the
+Cloudflare Worker in `worker/index.js` and stored in SQLite.
+
+- **Accounts** — a login (3–18 letters, digits, `.`, `-`, `_`) and a password of
+  at least 8 characters. No email. Passwords are PBKDF2-SHA-256 hashes with
+  per-user salts; sessions are random tokens in `HttpOnly`, `SameSite=Lax`
+  cookies.
+- **Friends** — add someone by their login; it becomes a friendship when they
+  accept. The friends screen also shows requests, pending invites and who is
+  online.
+- **Invites** — invite a friend from the friends screen or from the table. Each
+  table has a short code, so anyone you send it to can join too.
+- **Online blackjack** — the server owns the shoe, the bets and the payouts.
+  Hit or stand, one hand per seat, up to four seats, dealer stands on all 17s,
+  naturals pay 3:2. Splits, doubles and insurance stay at the single-player
+  tables for now.
+
+Online chips are separate from the browser stack: 1,000 to start, stored on the
+server, touched only by online tables. The chip cage still tops up the local
+stack used by the bot tables.
+
+Local development runs the same API on `bun:sqlite`:
+
+```sh
+bun run dev:api  # API on 127.0.0.1:8788, database in server/.data/ (gitignored)
+bun run dev      # Vite on 127.0.0.1:5173, proxying /api to the API
+```
+
+To put it online, the site is still static but the API needs the Worker and a
+D1 database bound as `DB` (Freebuff Sites: add a database, then deploy).
+Without that binding the online screens report the room as offline and every
+single-player table keeps working.
+
 ## What is not here yet
 
-Everything is local and single-player: the three tables, the bots and the chip
-cage all run in the browser against `localStorage`. There is no login, no
-server and no online play — sitting down at a table with a friend needs the
-backend work described in `ARCHITECTURE.md`, not just a new screen.
+- Online Hold'em and online five-card draw — only blackjack is dealt online.
+- Table chat between hands.
+- Password reset and profile pictures; the room has logins, not profiles.
+
+`CHANGELOG.md` lists what each update changed.
 
 ## Source map
 
-`ARCHITECTURE.md` describes the file layout, the screen contract and how to add
-a fourth table (it is one entry in `src/games.js` plus a mount function).
+`ARCHITECTURE.md` describes the file layout, the screen contract, the online
+API and how to add a fourth table (it is one entry in `src/games.js` plus a
+mount function).
 
 ## The maths
 
@@ -88,9 +130,11 @@ a fourth table (it is one entry in `src/games.js` plus a mount function).
 bun run build      # dist/
 ```
 
-The build in `dist/` is plain static files, so any static host will serve it.
-`deploy.json` and `worker/index.js` are only used by Freebuff Sites (they hand
-the build to an `ASSETS` binding); on another host you can ignore both.
+The build in `dist/` is plain static files, so any static host will serve the
+tables and the bots. `deploy.json` and `worker/index.js` are only used by
+Freebuff Sites (they hand the build to an `ASSETS` binding and route `/api`
+to the online room); on another host, the single-player app works without them
+and online play needs the Worker plus a D1 `DB` binding.
 
 One caveat if you host on GitHub Pages: a project site lives under
 `/<repo>/`, and Vite writes absolute `/assets/...` paths, so add a
