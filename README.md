@@ -124,7 +124,11 @@ room on.
 
 `vercel.json` pins the Vite preset, serves the service worker with
 `Cache-Control: no-cache` so a deploy's update is picked up, gives the manifest
-its content type and marks `/api/*` as `no-store`.
+its content type and marks `/api/*` as `no-store`. It also rewrites every
+`/api/*` path into that one function: outside Next.js, Vercel's `api/`
+directory only routes a single path segment, so without the rewrite
+`/api/auth/login` and `/api/tables/:id/bet` are answered by the edge's 404 page
+before the function ever runs.
 
 Any Node 20+ host works the same way: `server/app.js` speaks `Request` /
 `Response`, and `server/vercel.js` shows the five lines of bridging a Node

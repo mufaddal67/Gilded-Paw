@@ -12,20 +12,23 @@ function originOf(req) {
 }
 
 /**
- * Vercel gives a catch-all function the path segments in req.query.route; a
- * plain function gets the original path in req.url. Use whichever is there and
- * keep the query string either way.
+ * A rewrite to the catch-all function keeps the original URL, so the real path
+ * is normally right there in req.url. If a host hands over the destination
+ * instead, the matched segments are in req.query.route.
  */
 function targetOf(req) {
   const raw = req.url ?? '/'
-  const search = raw.includes('?') ? raw.slice(raw.indexOf('?')) : ''
+  const cut = raw.indexOf('?')
+  const pathname = cut === -1 ? raw : raw.slice(0, cut)
+  const search = cut === -1 ? '' : raw.slice(cut)
+  if (pathname.startsWith('/api/') && !pathname.includes('[')) return `${pathname}${search}`
   const route = req.query?.route
   if (route) {
     const rest = Array.isArray(route) ? route.join('/') : String(route)
     return `/api/${rest}${search}`
   }
-  if (raw.startsWith('/api/') || raw === '/api') return raw
-  return `/api/${raw.replace(/^\/+/, '')}${search}`
+  if (pathname === '/api' || pathname.startsWith('/api/')) return `${pathname}${search}`
+  return `/api/${pathname.replace(/^\/+/, '')}${search}`
 }
 
 async function readBody(req) {

@@ -37,7 +37,7 @@ export function mountAccount(root, ctx) {
       <form class="account-form" data-form novalidate>
         <label>Login
           <input name="login" autocomplete="username" maxlength="18"
-                 autocapitalize="none" spellcheck="false" required placeholder="e.g. mufaddal">
+                 autocapitalize="none" spellcheck="false" required placeholder="e.g. michael">
         </label>
         <label>Password
           <input name="password" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}"

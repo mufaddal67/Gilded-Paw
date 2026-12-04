@@ -15,6 +15,17 @@ update; the commit for it is linked by message in the history.
 - Deploying on Freebuff Sites: the Worker path there still needs a D1 database
   bound as `DB`; Vercel is covered by the entry below.
 
+## 2026-12-04 — Nested API routes on Vercel
+
+- `vercel.json` — a `/api/:path*` → `/api/[...route]` rewrite. Vercel's `api/`
+  directory only routes a single path segment for a project that is not
+  Next.js, so `/api/auth/login`, `/api/friends/request` and
+  `/api/tables/:id/bet` were answered by the platform's `NOT_FOUND` page
+  instead of the room. The site loaded but nobody could sign in.
+- `server/vercel.js` — the bridge now uses the request's own path first and
+  only falls back to `req.query.route`, so the rewrite's shape cannot
+  mis-prefix an endpoint.
+
 ## 2026-12-04 — Deployable on Vercel
 
 - `api/[...route].js` — a Vercel Node function that answers `/api/*` with the
