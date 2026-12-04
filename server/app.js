@@ -1,0 +1,613 @@
+// The online room's API. Platform-neutral: it only needs a tiny SQL adapter
+// (see worker/index.js for D1 and server/dev.js for bun:sqlite), so the same
+// accounts, friends, invites and tables logic runs in production and locally.
+import { ensureSchema } from './schema.js'
+import * as bj from './blackjack.js'
+import { HttpError, bad, unauthorized, notFound } from './errors.js'
+
+const SESSION_COOKIE = 'gp_session'
+const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const START_CHIPS = 1000
+const LOGIN_RE = /^[A-Za-z0-9_.-]{3,18}$/
+const PASSWORD_MIN = 8
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const PRESENCE_MS = 30_000
+const TABLE_TTL = 6 * 60 * 60 * 1000
+const PLAYABLE = new Set(['blackjack'])
+
+const text = new TextEncoder()
+
+const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+function fromHex(hex) {
+  const out = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < out.length; i++) out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  return out
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', text.encode(value))
+  return toHex(new Uint8Array(digest))
+}
+
+async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey('raw', text.encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations: 120_000 },
+    key,
+    256,
+  )
+  return toHex(new Uint8Array(bits))
+}
+
+/** Length-independent compare so a wrong password does not leak timing. */
+function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+function json(status, body, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      ...headers,
+    },
+  })
+}
+
+function readCookie(request, name) {
+  const header = request.headers.get('cookie') ?? ''
+  for (const part of header.split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) return rest.join('=')
+  }
+  return null
+}
+
+function sessionCookie(request, token, maxAgeSeconds) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`
+}
+
+const publicUser = (row) => ({ id: row.id, login: row.login, chips: row.chips })
+
+export function createApp({ db }) {
+  let schemaReady = null
+  const ready = () => (schemaReady ??= ensureSchema(db))
+  const attempts = new Map()
+
+  async function readBody(request) {
+    const type = request.headers.get('content-type') ?? ''
+    if (!type.includes('application/json')) return {}
+    try {
+      return (await request.json()) ?? {}
+    } catch {
+      throw bad('That request did not make sense.')
+    }
+  }
+
+  async function currentUser(request) {
+    const token = readCookie(request, SESSION_COOKIE)
+    if (!token) return null
+    const tokenHash = await sha256Hex(token)
+    const row = await db.first(
+      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
+      [tokenHash, Date.now()],
+    )
+    if (!row) return null
+    if (Date.now() - row.last_seen > 20_000) {
+      row.last_seen = Date.now()
+      await db.run('UPDATE users SET last_seen = ? WHERE id = ?', [row.last_seen, row.id])
+    }
+    return row
+  }
+
+  async function requireUser(request) {
+    const user = await currentUser(request)
+    if (!user) throw unauthorized()
+    return user
+  }
+
+  async function newSession(request, userId) {
+    const token = toHex(crypto.getRandomValues(new Uint8Array(32)))
+    const now = Date.now()
+    await db.run(
+      'INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+      [await sha256Hex(token), userId, now, now + SESSION_TTL],
+    )
+    return { token, cookie: sessionCookie(request, token, SESSION_TTL / 1000) }
+  }
+
+  function throttle(key) {
+    const now = Date.now()
+    const entry = attempts.get(key)
+    if (!entry || now - entry.start > 10 * 60_000) {
+      attempts.set(key, { start: now, count: 1 })
+      return
+    }
+    entry.count += 1
+    if (entry.count > 12) throw new HttpError(429, 'Too many tries. Give it ten minutes.')
+  }
+
+  async function findUserByLogin(login) {
+    return db.first('SELECT * FROM users WHERE login_lower = ?', [String(login ?? '').trim().toLowerCase()])
+  }
+
+  // ---- auth ---------------------------------------------------------------
+
+  async function signup(request, body) {
+    const login = String(body.login ?? '').trim()
+    const password = String(body.password ?? '')
+    if (!LOGIN_RE.test(login)) throw bad('Use 3–18 letters, numbers, dots, dashes or underscores.')
+    if (password.length < PASSWORD_MIN) throw bad(`Passwords need at least ${PASSWORD_MIN} characters.`)
+    if (password.length > 200) throw bad('That password is too long.')
+    if (await findUserByLogin(login)) throw bad('That login is taken. Try another.')
+
+    const id = crypto.randomUUID()
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
+    const now = Date.now()
+    await db.run(
+      'INSERT INTO users (id, login, login_lower, pass_hash, salt, chips, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, login, login.toLowerCase(), await hashPassword(password, salt), salt, START_CHIPS, now, now],
+    )
+    const session = await newSession(request, id)
+    return json(201, { user: { id, login, chips: START_CHIPS } }, { 'set-cookie': session.cookie })
+  }
+
+  async function login(request, body) {
+    const loginName = String(body.login ?? '').trim()
+    const password = String(body.password ?? '')
+    throttle(`${loginName.toLowerCase()}|${request.headers.get('cf-connecting-ip') ?? 'local'}`)
+    const row = await findUserByLogin(loginName)
+    if (!row) throw bad('Wrong login or password.')
+    const check = await hashPassword(password, row.salt)
+    if (!sameSecret(check, row.pass_hash)) throw bad('Wrong login or password.')
+
+    const session = await newSession(request, row.id)
+    await db.run('UPDATE users SET last_seen = ? WHERE id = ?', [Date.now(), row.id])
+    return json(200, { user: publicUser(row) }, { 'set-cookie': session.cookie })
+  }
+
+  async function logout(request) {
+    const token = readCookie(request, SESSION_COOKIE)
+    if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', [await sha256Hex(token)])
+    return json(200, { ok: true }, { 'set-cookie': sessionCookie(request, '', 0) })
+  }
+
+  // ---- friends ------------------------------------------------------------
+
+  async function me(request) {
+    const user = await requireUser(request)
+    await pruneTables()
+    const friends = await db.all(
+      `SELECT u.id, u.login, u.chips, u.last_seen FROM friends f
+       JOIN users u ON u.id = f.friend_id
+       WHERE f.user_id = ? ORDER BY u.last_seen DESC`,
+      [user.id],
+    )
+    const incoming = await db.all(
+      `SELECT u.id, u.login, r.created_at FROM friend_requests r
+       JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.created_at DESC`,
+      [user.id],
+    )
+    const outgoing = await db.all(
+      `SELECT u.id, u.login, r.created_at FROM friend_requests r
+       JOIN users u ON u.id = r.to_id WHERE r.from_id = ? ORDER BY r.created_at DESC`,
+      [user.id],
+    )
+    const invites = await db.all(
+      `SELECT i.id, i.table_id, i.game, i.created_at, t.code, s.login AS from_login
+       FROM invites i
+       JOIN users s ON s.id = i.from_id
+       JOIN tables t ON t.id = i.table_id
+       WHERE i.to_id = ? AND i.status = 'open'
+       ORDER BY i.created_at DESC`,
+      [user.id],
+    )
+    const sent = await db.all(
+      `SELECT i.id, i.table_id, i.game, i.created_at, u.login AS to_login
+       FROM invites i JOIN users u ON u.id = i.to_id
+       WHERE i.from_id = ? AND i.status = 'open' AND i.created_at > ?`,
+      [user.id, Date.now() - TABLE_TTL],
+    )
+    const now = Date.now()
+    return json(200, {
+      user: publicUser(user),
+      friends: friends.map((f) => ({ id: f.id, login: f.login, chips: f.chips, online: now - f.last_seen < 60_000 })),
+      incoming: incoming.map((f) => ({ id: f.id, login: f.login, at: f.created_at })),
+      outgoing: outgoing.map((f) => ({ id: f.id, login: f.login, at: f.created_at })),
+      invites: invites.map((i) => ({ id: i.id, tableId: i.table_id, game: i.game, code: i.code, from: i.from_login })),
+      sent: sent.map((i) => ({ id: i.id, tableId: i.table_id, game: i.game, to: i.to_login })),
+    })
+  }
+
+  async function addFriend(request, body) {
+    const user = await requireUser(request)
+    const target = await findUserByLogin(body.login)
+    if (!target) throw notFound('No player goes by that login.')
+    if (target.id === user.id) throw bad('You are already your own best company.')
+    const already = await db.first('SELECT 1 AS yes FROM friends WHERE user_id = ? AND friend_id = ?', [user.id, target.id])
+    if (already) throw bad('You two are already friends.')
+
+    const reverse = await db.first('SELECT 1 AS yes FROM friend_requests WHERE from_id = ? AND to_id = ?', [target.id, user.id])
+    if (reverse) {
+      await befriend(user.id, target.id)
+      return json(200, { status: 'friends', login: target.login })
+    }
+    await db.run(
+      'INSERT OR REPLACE INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)',
+      [user.id, target.id, Date.now()],
+    )
+    return json(200, { status: 'requested', login: target.login })
+  }
+
+  async function befriend(a, b) {
+    const now = Date.now()
+    await db.run('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)', [a, b, now])
+    await db.run('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)', [b, a, now])
+    await db.run('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', [a, b, b, a])
+  }
+
+  async function acceptFriend(request, body) {
+    const user = await requireUser(request)
+    const target = await findUserByLogin(body.login)
+    if (!target) throw notFound('That request is gone.')
+    const pending = await db.first('SELECT 1 AS yes FROM friend_requests WHERE from_id = ? AND to_id = ?', [target.id, user.id])
+    if (!pending) throw bad('No request from that player.')
+    await befriend(user.id, target.id)
+    return json(200, { status: 'friends', login: target.login })
+  }
+
+  async function removeFriend(request, body) {
+    const user = await requireUser(request)
+    const target = await findUserByLogin(body.login)
+    if (!target) throw notFound('No player goes by that login.')
+    await db.run('DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)', [
+      user.id, target.id, target.id, user.id,
+    ])
+    await db.run('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', [
+      user.id, target.id, target.id, user.id,
+    ])
+    return json(200, { status: 'removed', login: target.login })
+  }
+
+  // ---- tables -------------------------------------------------------------
+
+  async function pruneTables() {
+    const cutoff = Date.now() - TABLE_TTL
+    const stale = await db.all('SELECT id FROM tables WHERE updated_at < ?', [cutoff])
+    for (const table of stale) {
+      await db.run('DELETE FROM table_players WHERE table_id = ?', [table.id])
+      await db.run('DELETE FROM invites WHERE table_id = ?', [table.id])
+      await db.run('DELETE FROM tables WHERE id = ?', [table.id])
+    }
+  }
+
+  async function tableRow(tableId) {
+    const table = await db.first('SELECT * FROM tables WHERE id = ?', [tableId])
+    if (!table) throw notFound('That table has closed.')
+    return table
+  }
+
+  async function members(tableId) {
+    return db.all(
+      `SELECT u.id, u.login, u.chips, tp.seat, tp.updated_at FROM table_players tp
+       JOIN users u ON u.id = tp.user_id WHERE tp.table_id = ? ORDER BY tp.seat`,
+      [tableId],
+    )
+  }
+
+  async function saveState(table, state) {
+    state.updated = Date.now()
+    const encoded = JSON.stringify(state)
+    table.state = encoded
+    table.updated_at = state.updated
+    await db.run('UPDATE tables SET state = ?, updated_at = ? WHERE id = ?', [encoded, state.updated, table.id])
+  }
+
+  /** Nobody should lose a stake because someone closed the tab mid-hand. */
+  async function autoStand(table, state) {
+    let guard = 0
+    let changed = false
+    while (
+      state.phase === 'acting' && state.turn &&
+      Date.now() - (state.turnAt ?? 0) > 45_000 && guard++ < 20
+    ) {
+      bj.act(state, state.turn, 'stand')
+      changed = true
+    }
+    if (!changed) return
+    if (state.phase === 'dealer') await finishRound(table, state)
+    else await saveState(table, state)
+  }
+
+  async function joinTable(request, tableId, user) {
+    const table = await tableRow(tableId)
+    const already = await db.first('SELECT seat FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
+    if (already) {
+      await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [Date.now(), tableId, user.id])
+      return table
+    }
+    const seated = await members(tableId)
+    if (seated.length >= bj.MAX_SEATS) throw bad('That table is full.')
+    const taken = new Set(seated.map((p) => p.seat))
+    let seat = 0
+    while (taken.has(seat)) seat++
+    const now = Date.now()
+    await db.run(
+      'INSERT INTO table_players (table_id, user_id, seat, joined_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [tableId, user.id, seat, now, now],
+    )
+    const state = JSON.parse(table.state)
+    bj.seatOf(state, user.id)
+    await saveState(table, state)
+    return table
+  }
+
+  async function tableView(request, table, user) {
+    const now = Date.now()
+    await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [now, table.id, user.id])
+    const players = await members(table.id)
+    const state = JSON.parse(table.state)
+    await autoStand(table, state)
+    const view = bj.publicState(state)
+    return {
+      id: table.id,
+      code: table.code,
+      game: table.game,
+      hostId: table.host_id,
+      you: user.id,
+      minBet: bj.MIN_BET,
+      maxBet: bj.MAX_BET,
+      maxSeats: bj.MAX_SEATS,
+      players: players.map((p) => ({
+        id: p.id,
+        login: p.login,
+        chips: p.chips,
+        seat: p.seat,
+        online: now - p.updated_at < PRESENCE_MS,
+        host: p.id === table.host_id,
+      })),
+      ...view,
+    }
+  }
+
+  async function createTable(request, body) {
+    const user = await requireUser(request)
+    const game = String(body.game ?? 'blackjack')
+    if (!PLAYABLE.has(game)) throw bad('That table opens in a later update. Blackjack is live.')
+
+    let code = ''
+    for (let i = 0; i < 8 && !code; i++) {
+      const candidate = Array.from(crypto.getRandomValues(new Uint8Array(5)))
+        .map((n) => CODE_ALPHABET[n % CODE_ALPHABET.length])
+        .join('')
+      const clash = await db.first('SELECT 1 AS yes FROM tables WHERE code = ?', [candidate])
+      if (!clash) code = candidate
+    }
+    const id = crypto.randomUUID()
+    const now = Date.now()
+    await db.run(
+      'INSERT INTO tables (id, code, game, host_id, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, code, game, user.id, JSON.stringify(bj.freshState()), now, now],
+    )
+    await joinTable(request, id, user)
+    const table = await tableRow(id)
+    return json(201, { table: await tableView(request, table, user) })
+  }
+
+  async function listTables(request) {
+    const user = await requireUser(request)
+    await pruneTables()
+    const mine = await db.all(
+      `SELECT t.* FROM tables t JOIN table_players tp ON tp.table_id = t.id
+       WHERE tp.user_id = ? ORDER BY t.updated_at DESC`,
+      [user.id],
+    )
+    const friendTables = await db.all(
+      `SELECT t.* FROM tables t
+       JOIN friends f ON f.friend_id = t.host_id AND f.user_id = ?
+       WHERE t.host_id <> ? ORDER BY t.updated_at DESC`,
+      [user.id, user.id],
+    )
+    const shape = async (table) => {
+      const players = await members(table.id)
+      return {
+        id: table.id,
+        code: table.code,
+        game: table.game,
+        hostId: table.host_id,
+        mine: players.some((p) => p.id === user.id),
+        players: players.map((p) => ({ login: p.login, online: Date.now() - p.updated_at < PRESENCE_MS })),
+        open: players.length < bj.MAX_SEATS,
+      }
+    }
+    return json(200, {
+      mine: await Promise.all(mine.map(shape)),
+      friends: await Promise.all(friendTables.map(shape)),
+    })
+  }
+
+  async function joinByCode(request, body) {
+    const user = await requireUser(request)
+    const code = String(body.code ?? '').trim().toUpperCase()
+    if (!code) throw bad('Type the table code first.')
+    const table = await db.first('SELECT * FROM tables WHERE code = ?', [code])
+    if (!table) throw notFound('No table with that code.')
+    await joinTable(request, table.id, user)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  async function getTable(request, tableId) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    await joinTable(request, table.id, user)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  async function leaveTable(request, tableId) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    const players = await members(tableId)
+    const state = JSON.parse(table.state)
+    bj.dropSeat(state, user.id)
+    await db.run('DELETE FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
+
+    if (state.phase === 'acting' && state.turn === user.id) {
+      state.turn = state.order.find((id) => id !== user.id && state.seats[id] && !state.seats[id].done) ?? null
+      if (!state.turn) state.phase = 'dealer'
+    }
+    if (state.phase === 'dealer') await finishRound(table, state)
+
+    const remaining = players.filter((p) => p.id !== user.id)
+    if (!remaining.length) {
+      await db.run('DELETE FROM tables WHERE id = ?', [tableId])
+      await db.run('DELETE FROM invites WHERE table_id = ?', [tableId])
+      return json(200, { closed: true })
+    }
+    if (table.host_id === user.id) {
+      const heir = remaining[0].id
+      await db.run('UPDATE tables SET host_id = ? WHERE id = ?', [heir, tableId])
+      table.host_id = heir
+    }
+    await saveState(table, state)
+    return json(200, { left: true, hostId: table.host_id })
+  }
+
+  /** Pays every seat back its stake plus the round's delta. */
+  async function finishRound(table, state) {
+    bj.settle(state)
+    for (const id of state.order) {
+      const seat = state.seats[id]
+      if (!seat) continue
+      await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [seat.bet + seat.delta, id])
+    }
+    await saveState(table, state)
+  }
+
+  async function bet(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    const member = await db.first('SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
+    if (!member) throw bad('Sit at the table first.')
+    const state = JSON.parse(table.state)
+    bj.placeBet(state, user.id, body.amount, user.chips)
+    await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  async function deal(request, tableId) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    if (table.host_id !== user.id) throw bad('Only the host deals.')
+    const players = await members(tableId)
+    const state = JSON.parse(table.state)
+    const bets = []
+    for (const player of players) {
+      const seat = state.seats[player.id]
+      if (!seat || seat.bet < bj.MIN_BET) continue
+      if (player.chips < seat.bet) throw bad(`${player.login} cannot cover that bet.`)
+      bets.push({ id: player.id, bet: seat.bet })
+    }
+    bj.startRound(state, bets)
+    for (const entry of bets) await db.run('UPDATE users SET chips = chips - ? WHERE id = ?', [entry.bet, entry.id])
+    if (state.phase === 'dealer') await finishRound(table, state)
+    await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  async function act(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    const state = JSON.parse(table.state)
+    bj.act(state, user.id, String(body.action ?? ''))
+    if (state.phase === 'dealer') await finishRound(table, state)
+    await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
+  // ---- invites ------------------------------------------------------------
+
+  async function invite(request, body) {
+    const user = await requireUser(request)
+    const friend = await findUserByLogin(body.login)
+    if (!friend) throw notFound('No player goes by that login.')
+    const friends = await db.first('SELECT 1 AS yes FROM friends WHERE user_id = ? AND friend_id = ?', [user.id, friend.id])
+    if (!friends) throw bad('You can only invite friends.')
+    const table = await tableRow(String(body.tableId ?? ''))
+    const member = await db.first('SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?', [table.id, user.id])
+    if (!member) throw bad('Sit at the table before inviting anyone.')
+    await db.run('DELETE FROM invites WHERE table_id = ? AND to_id = ? AND status = ?', [table.id, friend.id, 'open'])
+    const id = crypto.randomUUID()
+    await db.run(
+      'INSERT INTO invites (id, from_id, to_id, table_id, game, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, user.id, friend.id, table.id, table.game, 'open', Date.now()],
+    )
+    return json(201, { invite: { id, tableId: table.id, code: table.code, to: friend.login } })
+  }
+
+  async function answerInvite(request, inviteId, accept) {
+    const user = await requireUser(request)
+    const row = await db.first('SELECT * FROM invites WHERE id = ? AND to_id = ?', [inviteId, user.id])
+    if (!row) throw notFound('That invite is gone.')
+    await db.run('UPDATE invites SET status = ? WHERE id = ?', [accept ? 'accepted' : 'declined', row.id])
+    if (!accept) return json(200, { status: 'declined' })
+    const table = await tableRow(row.table_id)
+    await joinTable(request, table.id, user)
+    return json(200, { status: 'accepted', table: await tableView(request, table, user) })
+  }
+
+  // ---- router -------------------------------------------------------------
+
+  async function route(request) {
+    const url = new URL(request.url)
+    const method = request.method.toUpperCase()
+    const path = url.pathname
+    if (!path.startsWith('/api/')) return json(404, { error: 'Not found.' })
+
+    if (method === 'POST' && path === '/api/auth/signup') return signup(request, await readBody(request))
+    if (method === 'POST' && path === '/api/auth/login') return login(request, await readBody(request))
+    if (method === 'POST' && path === '/api/auth/logout') return logout(request)
+    if (method === 'GET' && path === '/api/me') return me(request)
+    if (method === 'POST' && path === '/api/friends/request') return addFriend(request, await readBody(request))
+    if (method === 'POST' && path === '/api/friends/accept') return acceptFriend(request, await readBody(request))
+    if (method === 'POST' && path === '/api/friends/remove') return removeFriend(request, await readBody(request))
+    if (method === 'GET' && path === '/api/tables') return listTables(request)
+    if (method === 'POST' && path === '/api/tables') return createTable(request, await readBody(request))
+    if (method === 'POST' && path === '/api/tables/join') return joinByCode(request, await readBody(request))
+    if (method === 'POST' && path === '/api/invites') return invite(request, await readBody(request))
+
+    const tableMatch = path.match(/^\/api\/tables\/([A-Za-z0-9-]+)(?:\/([a-z]+))?$/)
+    if (tableMatch) {
+      const [, tableId, action] = tableMatch
+      if (method === 'GET' && !action) return getTable(request, tableId)
+      if (method === 'POST' && action === 'leave') return leaveTable(request, tableId)
+      if (method === 'POST' && action === 'bet') return bet(request, tableId, await readBody(request))
+      if (method === 'POST' && action === 'deal') return deal(request, tableId)
+      if (method === 'POST' && action === 'act') return act(request, tableId, await readBody(request))
+    }
+
+    const inviteMatch = path.match(/^\/api\/invites\/([A-Za-z0-9-]+)\/(accept|decline)$/)
+    if (inviteMatch && method === 'POST') return answerInvite(request, inviteMatch[1], inviteMatch[2] === 'accept')
+
+    return json(404, { error: 'Not found.' })
+  }
+
+  async function handle(request) {
+    try {
+      await ready()
+      return await route(request)
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : 500
+      if (status >= 500) console.error('[api]', error)
+      return json(status, { error: status >= 500 ? 'Something went wrong at the table.' : error.message })
+    }
+  }
+
+  return { handle }
+}

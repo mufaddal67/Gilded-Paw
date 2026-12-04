@@ -3,3 +3,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# local online-room database
+server/.data/

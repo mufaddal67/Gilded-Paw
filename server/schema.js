@@ -1,0 +1,74 @@
+// The online room's tables. Plain SQL so the same statements run on D1 in
+// production and on bun:sqlite for local development.
+const STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    login TEXT NOT NULL,
+    login_lower TEXT NOT NULL UNIQUE,
+    pass_hash TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    chips INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS friend_requests (
+    from_id TEXT NOT NULL,
+    to_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS friends (
+    user_id TEXT NOT NULL,
+    friend_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, friend_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS tables (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    game TEXT NOT NULL,
+    host_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS table_players (
+    table_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    seat INTEGER NOT NULL,
+    joined_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (table_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS invites (
+    id TEXT PRIMARY KEY,
+    from_id TEXT NOT NULL,
+    to_id TEXT NOT NULL,
+    table_id TEXT NOT NULL,
+    game TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, status)`,
+]
+
+let ready = null
+
+/** Runs the schema once per process; every statement is idempotent. */
+export function ensureSchema(db) {
+  if (!ready) {
+    ready = (async () => {
+      for (const sql of STATEMENTS) await db.run(sql)
+    })().catch((error) => {
+      ready = null
+      throw error
+    })
+  }
+  return ready
+}
