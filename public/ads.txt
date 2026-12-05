@@ -9,4 +9,4 @@
 # Then delete the leading "# " from the line below. Until then this file
 # authorises nobody, which is what AdSense expects to see before you set it up.
 #
-# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+google.com, pub-4384458079001761, DIRECT, f08c47fec0942fa0
