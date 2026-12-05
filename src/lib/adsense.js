@@ -45,7 +45,9 @@ export function loadAdsense() {
   if (loader) return loader
 
   loader = new Promise((resolve) => {
-    const existing = document.querySelector('script[data-adsense]')
+    // AdSense objects to extra attributes on its own script tag, so look for it
+    // by src instead of marking it.
+    const existing = document.querySelector('script[src*="adsbygoogle.js"]')
     if (existing) {
       resolve(true)
       return
@@ -59,7 +61,6 @@ export function loadAdsense() {
     const script = document.createElement('script')
     script.async = true
     script.crossOrigin = 'anonymous'
-    script.dataset.adsense = '1'
     script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(id)}`
     script.onload = () => resolve(true)
     script.onerror = () => resolve(false)
