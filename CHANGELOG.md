@@ -9,6 +9,10 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The chip cage's "watch an ad for 500 chips" card is always built, even with no
+  AdSense publisher set; only the display unit inside it is conditional. The
+  button stays disabled with a note until Google enables ad breaks
+  (`src/ui/cage.js`).
 - Online heads-up Hold'em and five-card draw at the same tables as blackjack
   (`server/holdem.js`, `server/draw.js`, `server/poker.js`, `src/ui/poker.js`).
   One friend per side, host starts the hand, hole cards stay on the server and

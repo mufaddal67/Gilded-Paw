@@ -66,27 +66,31 @@ export function createCage({ wallet, onChange = () => {} }) {
 
   function adCard() {
     const view = adsFor(wallet.name)
+    // The rewarded card always shows. Only the display unit inside it needs a
+    // publisher; the watch-an-ad button is part of the room's economy.
     const slot = adSlotHTML({ slot: CAGE_SLOT, className: 'cage-ad' })
-    // Nothing to serve: leave the card out entirely rather than fake an ad.
-    if (!slot) return ''
     const rewarded = rewardedAdsAvailable()
+    const noAdsLeft = rewarded && view.left <= 0
+    const open = rewarded && view.left > 0 && !busy
     return `<article class="cage-card">
       <div class="cage-card-head">
         <div>
           <h3>From the sponsor</h3>
           <p>${rewarded
             ? `${view.left} of ${view.limit} rewarded ads left today. Watching one pays straight into your stack.`
-            : 'Ads keep the lamps lit. Rewarded chips turn on once Google enables ad breaks for this site.'}</p>
+            : `Watch a short ad and ${fmt(view.reward)} chips land in your stack.`}</p>
         </div>
         <span class="tag">+${fmt(view.reward)}</span>
       </div>
       ${slot}
-      <button class="btn cage-wide" data-ad ${rewarded && view.left > 0 && !busy ? '' : 'disabled'}>
-        ${rewarded
-          ? (view.left > 0 ? `Watch an ad · +${fmt(view.reward)} chips` : `No ads left today · ${ADS_PER_DAY} max`)
-          : 'Rewarded ads waiting on Google'}
+      <button class="btn cage-wide" data-ad ${open ? '' : 'disabled'}>
+        ${noAdsLeft ? `No ads left today · ${ADS_PER_DAY} max` : `Watch an ad · +${fmt(view.reward)} chips`}
       </button>
-      <p class="cage-note">Served by Google AdSense. Play money only \u2014 ad revenue keeps the room open.</p>
+      <p class="cage-note">${
+        rewarded
+          ? 'Served by Google AdSense. Play money only \u2014 ad revenue keeps the room open.'
+          : 'The button lights up once Google turns on ad breaks for this site. Play money only.'
+      }</p>
     </article>`
   }
 

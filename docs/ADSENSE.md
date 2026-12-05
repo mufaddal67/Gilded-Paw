@@ -9,8 +9,11 @@ The room serves two kinds of ads, both from Google AdSense:
   Google's **Ad Placement API** (`adBreak`), which Google enables per site. Until
   it is enabled the button stays disabled and says so; nothing else changes.
 
-With no publisher configured nothing is loaded and the cage simply leaves the
-ad card out — there are no fake ads in the production build any more.
+With no publisher configured nothing is loaded and the display units are left
+out — there are no fake ads in the production build any more. The **rewarded
+card still shows** in the cage, with its watch-an-ad button disabled until
+Google turns on ad breaks for the site, so the reward path is visible from day
+one.
 
 ## What is already in the repository
 

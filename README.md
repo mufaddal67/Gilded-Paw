@@ -63,10 +63,12 @@ open the **chip cage**:
   Ad Placement API once Google enables it (`src/lib/adsense.js`);
 - a house tick when a stack is under 100 chips and the calendar is spent.
 
-The cage and the lobby also carry ordinary AdSense display units once
-`VITE_ADSENSE_CLIENT` and the slot ids are set — see
-[docs/ADSENSE.md](docs/ADSENSE.md). Without them the ad spaces are left out
-entirely; there is no placeholder ad in the production build.
+The rewarded card in the cage always shows, even before the publisher is set;
+its button waits for Google to enable ad breaks. The cage and the lobby also
+carry ordinary AdSense display units once `VITE_ADSENSE_CLIENT` and the slot
+ids are set — see [docs/ADSENSE.md](docs/ADSENSE.md). Without them those
+spaces are left out entirely; there is no placeholder ad in the production
+build.
 
 Chips are stored per player name in the browser — no login, no email. The
 smallest chip is 5, and every bet is built from 500 / 100 / 25 / 5.
