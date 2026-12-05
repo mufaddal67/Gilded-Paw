@@ -27,13 +27,13 @@ src/lib/              rules, maths, storage, audio — no DOM in here
   chips.js            denominations, snapChips(), chipStackHTML()
   wallet.js           named player stacks (localStorage)
   economy.js          daily streak + rewarded-ad grants (localStorage)
-  ads.js              AdMob bridge for the native shell
+  adsense.js          AdSense tag, ad units config, Ad Placement API rewarded break
   sound.js            synthesised card/chip/win audio
 
 src/ui/               one mountable screen per table, plus chrome
   lobby.js  blackjack.js  holdem.js  draw.js
-  cage.js             chip cage: daily calendar, rewarded ad, house tick
-  adbreak.js          browser stand-in for a rewarded ad
+  cage.js             chip cage: daily calendar, AdSense units, house tick
+  adslot.js           renders + fills one AdSense display unit
   broke.js            shared short-stack panel
   dom.js              cardHTML, chipsHTML, bet controls, esc/fmt
   characters.js       the animal avatars
@@ -110,7 +110,7 @@ error.js             HttpError with a status and a player-safe message
 server/schema.js     the SQL schema, run once per process
 server/cards.js      shoe, hand values, compact { r, s } cards
 server/blackjack.js  round state, bets, turn order, dealer, settlement
-server/holdem.js     heads-up no-limit hold'em: blinds, streets, showdown
+server/holdem.js     five-seat no-limit hold'em: blinds, streets, side pots, house players
 server/draw.js       heads-up five-card draw: ante, one draw, two streets
 server/poker.js      shared poker helpers: deck, evaluator bridge, pot, refunds
 server/dev.js        bun:sqlite adapter + HTTP server on 127.0.0.1:8788
@@ -132,9 +132,15 @@ Every game engine exports the same small surface — `freshState`, `MAX_SEATS`,
 `startHand`, `act`, `publicState(state, viewerId)`, optional `join`, `leave`,
 `autoAct` and `discard` — so `server/app.js` routes tables by `table.game`
 without knowing the rules. Poker keeps each seat's stack in the table state and
-`syncStacks` mirrors it onto the account row after every action; blackjack moves
-chips itself when a bet is placed or a round settles. `publicState` decides what
-a viewer may see: their own cards, a folded hand, or everything at showdown.
+`syncStacks` mirrors it onto the account row after every action (house seats,
+whose ids start with `bot:`, are skipped); blackjack moves chips itself when a
+bet is placed or a round settles. `publicState` decides what a viewer may see:
+their own cards, a folded hand, or everything at showdown.
+
+Hold'em seats the humans first and then fills the empty chairs with the four
+house players, so a table always has five hands and one host can start a game.
+The house acts through `tick`, which moves at most one bot per poll after a
+short beat — the clients poll every two seconds, which paces the table.
 
 Decisions worth keeping:
 
@@ -167,44 +173,43 @@ Online chips (`users.chips`) are separate from the browser stack in
   missing a day resets the streak) and the rewarded-ad grants (500 chips, five
   a day). Both are per player name.
 
-## Ads, and plugging in AdMob
+## Ads on the web
 
-AdMob is a native Android/iOS SDK — a browser cannot load it. The app therefore
-talks to a two-line bridge that a WebView shell installs on `window`:
+The room is a website, so advertising is Google AdSense. `src/lib/adsense.js`
+reads three Vite variables and injects the AdSense tag once per page:
+
+| Variable | What it is |
+| --- | --- |
+| `VITE_ADSENSE_CLIENT` | `ca-pub-…` publisher id |
+| `VITE_ADSENSE_SLOT_CAGE` | display unit inside the chip cage |
+| `VITE_ADSENSE_SLOT_LOBBY` | display unit under the lobby tables |
+
+`src/ui/adslot.js` renders `<ins class="adsbygoogle">` for a configured slot, and
+`wireAdSlots(root)` pushes it after the screen paints — SPA screens re-mount, so
+each unit is pushed exactly once. With no client id the units render nothing;
+there is no fake ad in the production build.
+
+Rewarded chips use Google's Ad Placement API (`window.adBreak`), the supported
+way to pay a player for watching an ad on the web:
 
 ```js
-window.GildedPawAds = {
-  // Resolve true only when the SDK reports the reward was earned.
-  async showRewarded(placement) { … }
-}
+const { rewarded } = await showRewardedBreak('chips')
+if (rewarded) wallet.add(grantAdReward(wallet.name))
 ```
 
-`src/lib/ads.js` detects `GildedPawAds` (or `AdMobBridge`) and calls it. With
-no bridge — the plain web build — the cage shows `src/ui/adbreak.js`, a
-five-second stand-in, so the whole flow is testable in a browser.
-
-Capacitor shell with `@capacitor-community/admob`:
-
-```js
-import { AdMob } from '@capacitor-community/admob'
-
-window.GildedPawAds = {
-  async showRewarded(placement) {
-    await AdMob.prepareRewardVideoAd({ adId: 'ca-app-pub-…/…' })
-    const item = await AdMob.showRewardVideoAd()
-    return { rewarded: !!item, placement }
-  },
-}
-```
+`rewardedAdsAvailable()` is false until Google enables ad breaks for the site,
+so the cage button stays disabled and says so while display ads keep earning.
+Setup steps live in `docs/ADSENSE.md`; `public/privacy.html` is the policy page
+AdSense reviews.
 
 Notes for the live build:
 
-- Award chips only from the `rewarded` result, never optimistically.
-- Load and show the ad only after the player taps the button.
-- Use Google's **test ad unit IDs** until the app is published; live IDs on a
-  test device can get the account suspended.
+- Award chips only from a `rewarded` result, never optimistically.
+- Load and show the break only after the player taps the button.
 - The daily cap (five) lives in `economy.js`; keep it there so the UI and the
   payout cannot disagree.
+- `public/ads.txt` authorises the publisher; fill it in before requesting review.
+- Never encourage ad clicks — the room only pays for a watched rewarded break.
 - Nothing here charges money or pays out cash; the cage is play money only.
 
 ## Storage keys

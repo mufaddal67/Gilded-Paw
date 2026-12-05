@@ -335,6 +335,7 @@ export function createApp({ db }) {
   async function syncStacks(state) {
     for (const [id, seat] of Object.entries(state.seats ?? {})) {
       if (typeof seat.stack !== 'number') continue
+      if (id.startsWith('bot:')) continue // the house plays with house chips
       await db.run('UPDATE users SET chips = ? WHERE id = ?', [Math.max(0, Math.round(seat.stack)), id])
     }
   }
@@ -399,14 +400,16 @@ export function createApp({ db }) {
     const engine = engineOf(table)
 
     if (table.game !== 'blackjack') {
-      state.game = table.game
       if (state.phase === 'waiting') await syncSeatsFromAccounts(table.game, state, players)
-      if (engine.autoAct?.(state)) {
+      // The house acts on a short beat, so each poll can move one house chair.
+      const moved = Boolean(engine.tick?.(state)) | Boolean(engine.autoAct?.(state))
+      if (moved) {
         await saveState(table, state)
         await syncStacks(state)
       }
       const view = engine.publicState(state, user.id)
-      return {
+      const seated = new Map(players.map((player) => [player.id, player]))
+      const payload = {
         id: table.id,
         code: table.code,
         game: table.game,
@@ -415,16 +418,19 @@ export function createApp({ db }) {
         minBet: engine.MIN_BET,
         maxBet: engine.MAX_BET,
         maxSeats: engine.MAX_SEATS,
-        players: players.map((p) => ({
-          id: p.id,
-          login: p.login,
-          chips: p.chips,
-          seat: p.seat,
-          online: now - p.updated_at < PRESENCE_MS,
-          host: p.id === table.host_id,
-        })),
         ...view,
       }
+      payload.players = (view.players ?? players).map((player) => ({
+        id: player.id,
+        login: player.login,
+        seat: player.seat,
+        bot: Boolean(player.bot),
+        sittingOut: Boolean(player.sittingOut),
+        chips: player.stack ?? player.chips ?? 0,
+        host: player.id === table.host_id,
+        online: Boolean(player.bot) || now - (seated.get(player.id)?.updated_at ?? now) < PRESENCE_MS,
+      }))
+      return payload
     }
 
     await autoStand(table, state)
@@ -498,6 +504,8 @@ export function createApp({ db }) {
         hostId: table.host_id,
         mine: players.some((p) => p.id === user.id),
         players: players.map((p) => ({ login: p.login, online: Date.now() - p.updated_at < PRESENCE_MS })),
+        seats: players.length,
+        maxSeats: ENGINES[table.game]?.MAX_SEATS ?? bj.MAX_SEATS,
         open: players.length < (ENGINES[table.game]?.MAX_SEATS ?? bj.MAX_SEATS),
       }
     }
@@ -592,7 +600,7 @@ export function createApp({ db }) {
     if (table.game !== 'blackjack') {
       const engine = engineOf(table)
       if (state.phase !== 'waiting' && state.phase !== 'showdown') throw bad('Finish this hand first.')
-      if (players.length !== 2) throw bad('Online poker is heads-up — invite one friend to the table.')
+      // Each engine knows how many players it needs; hold'em fills the rest with the house.
       engine.startHand(state, players.map((p) => ({ id: p.id, login: p.login, chips: p.chips })))
       await saveState(table, state)
       await syncStacks(state)

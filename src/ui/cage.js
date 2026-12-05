@@ -1,12 +1,12 @@
 import {
   ADS_PER_DAY, DAILY_REWARDS, adsFor, claimDaily, dailyFor, grantAdReward,
 } from '../lib/economy.js'
-import { hasNativeAds, showRewarded } from '../lib/ads.js'
+import { CAGE_SLOT, rewardedAdsAvailable, showRewardedBreak } from '../lib/adsense.js'
 import { TOP_UP } from '../lib/wallet.js'
 import { sound } from '../lib/sound.js'
 import { celebrateWin } from './celebrate.js'
 import { esc, fmt } from './dom.js'
-import { showAdBreak } from './adbreak.js'
+import { adSlotHTML, wireAdSlots } from './adslot.js'
 
 /**
  * The chip cage: a bottom sheet on phones, a dialog on wide screens. It is the
@@ -66,22 +66,27 @@ export function createCage({ wallet, onChange = () => {} }) {
 
   function adCard() {
     const view = adsFor(wallet.name)
+    const slot = adSlotHTML({ slot: CAGE_SLOT, className: 'cage-ad' })
+    // Nothing to serve: leave the card out entirely rather than fake an ad.
+    if (!slot) return ''
+    const rewarded = rewardedAdsAvailable()
     return `<article class="cage-card">
       <div class="cage-card-head">
         <div>
-          <h3>Watch a short ad</h3>
-          <p>${view.left} of ${view.limit} left today. The sponsor pays straight into your stack.</p>
+          <h3>From the sponsor</h3>
+          <p>${rewarded
+            ? `${view.left} of ${view.limit} rewarded ads left today. Watching one pays straight into your stack.`
+            : 'Ads keep the lamps lit. Rewarded chips turn on once Google enables ad breaks for this site.'}</p>
         </div>
         <span class="tag">+${fmt(view.reward)}</span>
       </div>
-      <button class="btn cage-wide" data-ad ${view.left > 0 && !busy ? '' : 'disabled'}>
-        ${view.left > 0 ? `Watch an ad · +${fmt(view.reward)} chips` : `No ads left today · ${ADS_PER_DAY} max`}
+      ${slot}
+      <button class="btn cage-wide" data-ad ${rewarded && view.left > 0 && !busy ? '' : 'disabled'}>
+        ${rewarded
+          ? (view.left > 0 ? `Watch an ad · +${fmt(view.reward)} chips` : `No ads left today · ${ADS_PER_DAY} max`)
+          : 'Rewarded ads waiting on Google'}
       </button>
-      <p class="cage-note">${
-        hasNativeAds()
-          ? 'Served by AdMob.'
-          : 'Preview ad — the mobile build swaps in the AdMob reward video.'
-      }</p>
+      <p class="cage-note">Served by Google AdSense. Play money only \u2014 ad revenue keeps the room open.</p>
     </article>`
   }
 
@@ -119,6 +124,7 @@ export function createCage({ wallet, onChange = () => {} }) {
     host.querySelector('[data-claim]')?.addEventListener('click', claim)
     host.querySelector('[data-ad]')?.addEventListener('click', watchAd)
     host.querySelector('[data-house]')?.addEventListener('click', houseTick)
+    wireAdSlots(host)
   }
 
   function claim() {
@@ -138,13 +144,15 @@ export function createCage({ wallet, onChange = () => {} }) {
     busy = true
     render()
 
-    const earned = hasNativeAds()
-      ? await showRewarded('chips')
-      : await showAdBreak({ reward: view.reward })
+    const result = rewardedAdsAvailable()
+      ? await showRewardedBreak('chips')
+      : { rewarded: false, status: 'unsupported' }
     busy = false
 
-    if (!earned) {
-      flash = 'The ad did not finish, so no chips this time.'
+    if (!result.rewarded) {
+      flash = result.status === 'unsupported'
+        ? 'Rewarded ads are not switched on for this site yet.'
+        : 'The ad did not finish, so no chips this time.'
       render()
       return
     }

@@ -1,0 +1,12 @@
+# ads.txt for The Gilded Paw — https://gilded-paw.vercel.app
+#
+# Google AdSense needs this file to authorise the publisher. Paste your own
+# publisher id in place of the zeros (drop the "ca-" prefix):
+#
+#   AdSense → Account → Account information → Publisher ID  (ca-pub-1234567890123456)
+#   → the id in ads.txt is:                                   pub-1234567890123456
+#
+# Then delete the leading "# " from the line below. Until then this file
+# authorises nobody, which is what AdSense expects to see before you set it up.
+#
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

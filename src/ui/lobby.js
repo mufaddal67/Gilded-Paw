@@ -2,6 +2,8 @@ import { cardHTML, fmt } from './dom.js'
 import { avatarHTML } from './characters.js'
 import { dailyFor } from '../lib/economy.js'
 import { GAMES } from '../games.js'
+import { LOBBY_SLOT } from '../lib/adsense.js'
+import { adSlotHTML, wireAdSlots } from './adslot.js'
 
 const ACE = { rank: 14, suit: 's' }
 const KING = { rank: 13, suit: 'h' }
@@ -100,7 +102,8 @@ export function mountLobby(root, ctx) {
       <article class="panel">
         <h3>Texas Hold'em</h3>
         <ul class="rules">
-          <li>Three seats, 10/20 blinds, button moves each hand</li>
+          <li>Five seats, 10/20 blinds, button moves each hand</li>
+          <li>Friends sit first; the house fills the empty chairs</li>
           <li>No rake: every chip in the pot is paid out</li>
           <li>Best five of seven, ties split the pot</li>
           <li>Side pots for all-ins; uncalled bets returned</li>
@@ -111,7 +114,7 @@ export function mountLobby(root, ctx) {
         <h3>Five-card draw</h3>
         <ul class="rules">
           <li>20-chip ante from each player</li>
-          <li>One betting round, one draw, then a final bet</li>
+          <li>Ante, a bet, one draw, then a final bet</li>
           <li>Exact five-card hands; the wheel counts as a straight</li>
           <li>Equal hands split the pot</li>
           <li>The computer bets its equity and bluffs occasionally</li>
@@ -136,7 +139,11 @@ export function mountLobby(root, ctx) {
       <p>You are down to ${fmt(balance)} chips. The cage has your daily drop and a short ad.</p>
       <button class="btn gold" data-cage>Open the chip cage</button>
     </div>` : ''}
+
+    ${adSlotHTML({ slot: LOBBY_SLOT, className: 'lobby-ad' })}
   </section>`
+
+  wireAdSlots(root)
 
   root.querySelectorAll('[data-go]').forEach((button) => {
     button.addEventListener('click', () => ctx.navigate(button.dataset.go))

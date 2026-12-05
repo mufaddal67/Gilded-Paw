@@ -1,18 +1,29 @@
-// Heads-up no-limit Texas Hold'em for the online table. Blinds, four betting
-// streets, all-ins and split pots; the hole cards stay on the server until a
-// showdown or a fold, which is the only time a folded hand is shown.
+// No-limit Texas Hold'em for the online table: up to five seats, with the house
+// filling any chair a friend did not take. Blinds, four betting streets,
+// all-ins, side pots and split pots. Hole cards stay on the server until a
+// showdown or a fold; the folded hand is the one everyone gets to see.
 import { bad } from './errors.js'
 import { draw } from './cards.js'
-import { newDeck, bestOf, compareEval, potOf, refundUncalled, hiddenSeat } from './poker.js'
+import { newDeck, bestOf, compareEval, hiddenSeat } from './poker.js'
 
 export const GAME = 'holdem'
 export const MIN_BET = 20
-export const MAX_BET = 1000
-export const MAX_SEATS = 2
+export const MAX_BET = 2000
+export const MAX_SEATS = 5
 export const SMALL_BLIND = 10
 export const BIG_BLIND = 20
 export const TIMEOUT_MS = 45_000
+export const BOT_DELAY_MS = 900
 
+/** The house players. They buy in fresh each hand; their chips are not real. */
+export const BOTS = [
+  { id: 'bot:vega', login: 'Baroness Vega', aggression: 1.15 },
+  { id: 'bot:otto', login: 'Otto Otter', aggression: 0.95 },
+  { id: 'bot:rusty', login: 'Rusty Fox', aggression: 1.05 },
+  { id: 'bot:juniper', login: 'Juniper Jay', aggression: 0.9 },
+]
+
+const BOT_STACK = 1000
 const STREET_LABEL = { preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River' }
 
 export function freshState() {
@@ -39,9 +50,9 @@ function note(state, line) {
   state.log = [...state.log.slice(-6), line]
 }
 
-function emptySeat(id, login, stack) {
+function emptySeat(id, login, stack, bot = false) {
   return {
-    id, login, stack, cards: [], folded: false, allIn: false,
+    id, login, stack, bot, cards: [], folded: false, allIn: false, sittingOut: false,
     streetBet: 0, totalBet: 0, acted: false, lastAction: null, won: 0, delta: 0,
   }
 }
@@ -51,30 +62,49 @@ export function seatOf(state, id) {
   return state.seats[id]
 }
 
-/** Seats a player, or refreshes the chips they have between hands. */
+/** Adds a house player for every empty chair, so a lone host still has a game. */
+function fillBots(state, humans) {
+  const used = new Set(humans.map((human) => human.id))
+  for (const bot of BOTS) {
+    if (humans.length >= MAX_SEATS) break
+    if (used.has(bot.id)) continue
+    if (!state.seats[bot.id]) state.seats[bot.id] = emptySeat(bot.id, bot.login, BOT_STACK, true)
+    humans.push({ id: bot.id, login: bot.login, bot: true })
+  }
+}
+
+/** Seats a player between hands, and keeps the house chairs topped up. */
 export function join(state, player) {
   const seat = seatOf(state, player.id)
   seat.login = player.login
+  seat.bot = false
   if (state.phase === 'waiting') {
     seat.stack = Math.max(0, Math.round(Number(player.chips) || 0))
     seat.cards = []
     seat.folded = false
     seat.allIn = false
+    seat.sittingOut = false
     seat.won = 0
     seat.delta = 0
     seat.lastAction = null
   }
+  const humans = Object.values(state.seats).filter((s) => !s.bot)
+  fillBots(state, humans)
   return seat
 }
 
 export function startHand(state, players) {
   if (state.phase !== 'waiting' && state.phase !== 'showdown') throw bad('Finish this hand first.')
-  if (players.length !== 2) throw bad('Heads-up hold’em needs two players. Invite a friend to the table.')
-  const short = players.find((p) => Math.round(Number(p.chips) || 0) < BIG_BLIND)
-  if (short) throw bad(`${short.login} needs at least ${BIG_BLIND} chips to post the big blind.`)
+  const humans = players
+    .map((player) => ({
+      id: player.id,
+      login: player.login,
+      chips: Math.max(0, Math.round(Number(player.chips) || 0)),
+    }))
+    .slice(0, MAX_SEATS)
+  if (!humans.length) throw bad('Somebody has to sit down first.')
 
   state.hand += 1
-  state.button = (state.button + 1) % 2
   state.deck = newDeck()
   state.board = []
   state.street = 'preflop'
@@ -85,25 +115,53 @@ export function startHand(state, players) {
   state.reveal = false
   state.log = []
 
-  const seated = [state.button, (state.button + 1) % 2].map((index) => players[index])
-  state.order = seated.map((p) => p.id)
+  // Everybody keeps their chair in the display, even when they sit a hand out.
   state.seats = {}
-  for (const player of seated) {
-    state.seats[player.id] = emptySeat(player.id, player.login, Math.round(Number(player.chips) || 0))
+  const active = []
+  for (const human of humans) {
+    const seat = emptySeat(human.id, human.login, human.chips)
+    if (human.chips < BIG_BLIND) {
+      seat.sittingOut = true
+      seat.folded = true
+      seat.lastAction = 'Sitting out'
+      state.seats[human.id] = seat
+      continue
+    }
+    state.seats[human.id] = seat
+    active.push(human.id)
   }
+
+  // The house fills every other chair.
+  for (const bot of BOTS) {
+    if (active.length >= MAX_SEATS) break
+    state.seats[bot.id] = emptySeat(bot.id, bot.login, BOT_STACK, true)
+    active.push(bot.id)
+  }
+
+  if (active.length < 2) throw bad(`Two players are needed to deal. Someone needs ${BIG_BLIND} chips.`)
+
+  const size = active.length
+  state.button = (state.button + 1) % size
+  state.order = Array.from({ length: size }, (_, offset) => active[(state.button + offset) % size])
 
   for (let pass = 0; pass < 2; pass++) {
     for (const id of state.order) state.seats[id].cards.push(draw(state.deck))
   }
 
-  const [sbId, bbId] = state.order
-  commit(state, sbId, SMALL_BLIND, 'Small blind')
-  commit(state, bbId, BIG_BLIND, 'Big blind')
+  // Heads-up the button posts the small blind; with more seats the blinds sit
+  // one and two chairs to its left and the action opens under the gun.
+  const smallIndex = size === 2 ? 0 : 1
+  const bigIndex = size === 2 ? 1 : 2
+  const smallId = state.order[smallIndex]
+  const bigId = state.order[bigIndex]
+  commit(state, smallId, SMALL_BLIND, 'Small blind')
+  commit(state, bigId, BIG_BLIND, 'Big blind')
   state.currentBet = BIG_BLIND
   state.phase = 'betting'
-  state.turn = sbId // heads-up: the button posts the small blind and acts first
+  state.turn = firstToAct(state, size === 2 ? 0 : 3)
   state.turnAt = Date.now()
-  note(state, `Hand ${state.hand}. ${state.seats[sbId].login} posts ${SMALL_BLIND}, ${state.seats[bbId].login} posts ${BIG_BLIND}.`)
+  if (!state.turn) return runOut(state)
+  note(state, `Hand ${state.hand}. ${state.seats[smallId].login} posts ${SMALL_BLIND}, ${state.seats[bigId].login} posts ${BIG_BLIND}.`)
   return state
 }
 
@@ -116,6 +174,17 @@ function commit(state, id, amount, label) {
   if (label) seat.lastAction = label
   if (seat.stack === 0) seat.allIn = true
   return paid
+}
+
+const potOf = (state) => state.order.reduce((sum, id) => sum + (state.seats[id]?.totalBet ?? 0), 0)
+
+function firstToAct(state, from) {
+  const size = state.order.length
+  for (let offset = 0; offset < size; offset++) {
+    const seat = state.seats[state.order[(from + offset) % size]]
+    if (seat && !seat.folded && !seat.allIn) return seat.id
+  }
+  return null
 }
 
 export function legalActions(state, id) {
@@ -145,6 +214,13 @@ export function act(state, id, action) {
   const legal = legalActions(state, id)
   if (!legal) throw bad(state.phase === 'betting' ? 'Wait for your turn.' : 'No hand in play.')
   const seat = state.seats[id]
+  if (seat.bot) throw bad('That seat is played by the house.')
+  applyAction(state, id, action, legal)
+  return state
+}
+
+function applyAction(state, id, action, legal) {
+  const seat = state.seats[id]
   const type = String(action?.type ?? '')
 
   if (type === 'fold') {
@@ -152,7 +228,8 @@ export function act(state, id, action) {
     seat.acted = true
     seat.lastAction = 'Fold'
     note(state, `${seat.login} folds.`)
-    return settleFold(state)
+    advance(state)
+    return
   }
 
   if (type === 'check') {
@@ -186,9 +263,10 @@ export function act(state, id, action) {
       state.currentBet = to
       const size = to - previous
       if (size >= state.minRaise) state.minRaise = size
-      const otherId = state.order.find((other) => other !== id)
-      const other = otherId ? state.seats[otherId] : null
-      if (other && !other.allIn) other.acted = false
+      for (const otherId of state.order) {
+        const other = state.seats[otherId]
+        if (otherId !== id && other && !other.allIn) other.acted = false
+      }
       seat.acted = true
       seat.lastAction = previous === 0 ? `Bet ${to}` : `Raise ${to}`
       note(state, `${seat.login} ${previous === 0 ? 'bets' : 'raises to'} ${to}.`)
@@ -198,7 +276,6 @@ export function act(state, id, action) {
   }
 
   advance(state)
-  return state
 }
 
 function advance(state) {
@@ -212,23 +289,21 @@ function advance(state) {
   })
 
   if (matched || actors.length === 0) {
-    if (actors.length <= 1 || state.street === 'river') return runOut(state)
+    if (state.street === 'river' || actors.length <= 1) return runOut(state)
     return nextStreet(state)
   }
 
-  const next = state.order.find((id) => {
-    const seat = state.seats[id]
-    return seat && !seat.folded && !seat.allIn && (!seat.acted || seat.streetBet < state.currentBet)
-  })
-  state.turn = next ?? null
+  const from = state.order.indexOf(state.turn)
+  state.turn = firstToAct(state, (from + 1) % state.order.length)
   state.turnAt = Date.now()
   if (!state.turn) runOut(state)
 }
 
 function nextStreet(state) {
   for (const id of state.order) {
-    state.seats[id].streetBet = 0
-    state.seats[id].acted = false
+    const seat = state.seats[id]
+    seat.streetBet = 0
+    seat.acted = false
   }
   state.currentBet = 0
   state.minRaise = BIG_BLIND
@@ -244,16 +319,51 @@ function nextStreet(state) {
     state.board.push(draw(state.deck))
   }
 
-  const first = state.order[1] // the non-button acts first after the flop
+  const first = firstToAct(state, 1)
   state.turn = first
   state.turnAt = Date.now()
-  note(state, `${STREET_LABEL[state.street]}. ${state.seats[first].login} to act.`)
+  if (first) note(state, `${STREET_LABEL[state.street]}. ${state.seats[first].login} to act.`)
 }
 
 function runOut(state) {
   let guard = 0
   while (state.street !== 'river' && guard++ < 4) nextStreet(state)
   showdown(state)
+}
+
+/** Gives back whatever the top bet had that nobody else could match. */
+function refundUncalled(state) {
+  const bets = state.order.map((id) => state.seats[id].totalBet).sort((a, b) => b - a)
+  if (bets.length < 2 || bets[0] === bets[1]) return
+  const top = state.order.find((id) => state.seats[id].totalBet === bets[0])
+  if (!top) return
+  const refund = bets[0] - bets[1]
+  state.seats[top].stack += refund
+  state.seats[top].totalBet -= refund
+}
+
+function buildPots(state) {
+  const seats = state.order.map((id) => state.seats[id])
+  const levels = [...new Set(seats.map((seat) => seat.totalBet).filter((value) => value > 0))].sort((a, b) => a - b)
+  const pots = []
+  let previous = 0
+  for (const level of levels) {
+    let amount = 0
+    for (const seat of seats) amount += Math.max(0, Math.min(seat.totalBet, level) - previous)
+    const eligible = state.order.filter((id) => !state.seats[id].folded && state.seats[id].totalBet >= level)
+    if (amount > 0) pots.push({ amount, eligible, level })
+    previous = level
+  }
+  const merged = []
+  for (const pot of pots) {
+    const last = merged[merged.length - 1]
+    if (last && last.eligible.length === pot.eligible.length && last.eligible.every((id) => pot.eligible.includes(id))) {
+      last.amount += pot.amount
+    } else {
+      merged.push({ ...pot, eligible: pot.eligible.slice() })
+    }
+  }
+  return merged
 }
 
 function settleFold(state) {
@@ -266,12 +376,14 @@ function settleFold(state) {
   winner.stack += amount
   winner.won = amount
   winner.delta = amount - winner.totalBet
-  const loserId = state.order.find((id) => id !== winnerId)
-  const loser = state.seats[loserId]
-  loser.delta = -loser.totalBet
+  for (const id of state.order) {
+    const seat = state.seats[id]
+    if (!seat.won) seat.delta = -seat.totalBet
+    if (!seat.folded) seat.lastAction = seat.lastAction ?? 'Won without a showdown'
+  }
 
   state.phase = 'showdown'
-  state.reveal = true // the folded hand is shown: that is the tell
+  state.reveal = true
   state.turn = null
   state.result = {
     type: 'fold',
@@ -282,7 +394,7 @@ function settleFold(state) {
       const seat = state.seats[id]
       return { id, login: seat.login, cards: seat.cards, folded: seat.folded, detail: null, won: seat.won }
     }),
-    summary: `${winner.login} wins ${amount} — ${loser.login} folded.`,
+    summary: `${winner.login} wins ${amount} — everyone else folded.`,
   }
   note(state, state.result.summary)
   return state
@@ -290,26 +402,42 @@ function settleFold(state) {
 
 function showdown(state) {
   refundUncalled(state)
-  const scored = state.order
-    .filter((id) => state.seats[id] && !state.seats[id].folded)
-    .map((id) => ({ id, seat: state.seats[id], eval: bestOf([...state.seats[id].cards, ...state.board]) }))
-
-  let winners = []
-  if (scored.length) {
-    let top = scored[0]
-    for (const entry of scored) if (compareEval(entry.eval, top.eval) > 0) top = entry
-    winners = scored.filter((entry) => compareEval(entry.eval, top.eval) === 0)
+  const scored = new Map()
+  for (const id of state.order) {
+    const seat = state.seats[id]
+    if (!seat || seat.folded) continue
+    scored.set(id, bestOf([...seat.cards, ...state.board]))
   }
 
   const amount = potOf(state)
-  const share = winners.length ? Math.floor(amount / winners.length) : 0
-  let extra = winners.length ? amount - share * winners.length : 0
-  for (const winner of winners) {
-    const payout = share + (extra > 0 ? 1 : 0)
-    if (extra > 0) extra -= 1
-    winner.seat.stack += payout
-    winner.seat.won = payout
-    winner.seat.delta = payout - winner.seat.totalBet
+  const winnings = new Map()
+  const potDetails = []
+
+  for (const pot of buildPots(state)) {
+    const entries = pot.eligible
+      .filter((id) => scored.has(id))
+      .map((id) => ({ id, ev: scored.get(id) }))
+    if (!entries.length) continue
+    let best = entries[0]
+    for (const entry of entries) if (compareEval(entry.ev, best.ev) > 0) best = entry
+    const winners = entries
+      .filter((entry) => compareEval(entry.ev, best.ev) === 0)
+      .sort((a, b) => state.order.indexOf(a.id) - state.order.indexOf(b.id))
+    const share = Math.floor(pot.amount / winners.length)
+    let extra = pot.amount - share * winners.length
+    for (const winner of winners) {
+      const payout = share + (extra > 0 ? 1 : 0)
+      if (extra > 0) extra -= 1
+      winnings.set(winner.id, (winnings.get(winner.id) ?? 0) + payout)
+    }
+    potDetails.push({ amount: pot.amount, winners: winners.map((w) => w.id), detail: best.ev.detail })
+  }
+
+  for (const [id, payout] of winnings) {
+    const seat = state.seats[id]
+    seat.stack += payout
+    seat.won = payout
+    seat.delta = payout - seat.totalBet
   }
   for (const id of state.order) {
     const seat = state.seats[id]
@@ -319,20 +447,32 @@ function showdown(state) {
   state.phase = 'showdown'
   state.reveal = true
   state.turn = null
-  const winnerNames = winners.map((w) => w.seat.login).join(' & ')
-  const detail = winners[0]?.eval.detail ?? null
+  const winnerIds = [...winnings.keys()]
+  const detail = winnerIds.length ? scored.get(winnerIds[0])?.detail ?? null : null
+  const names = winnerIds.map((id) => state.seats[id].login)
   state.result = {
     type: 'showdown',
     pot: amount,
     board: state.board.slice(),
-    winners: winners.map((w) => ({ id: w.id, login: w.seat.login, amount: w.seat.won, detail: w.eval.detail })),
+    winners: winnerIds.map((id) => ({
+      id,
+      login: state.seats[id].login,
+      amount: winnings.get(id),
+      detail: scored.get(id)?.detail ?? null,
+    })),
     hands: state.order.map((id) => {
       const seat = state.seats[id]
-      const entry = scored.find((s) => s.id === id)
-      return { id, login: seat.login, cards: seat.cards, folded: seat.folded, detail: entry?.eval.detail ?? null, won: seat.won }
+      return {
+        id,
+        login: seat.login,
+        cards: seat.cards,
+        folded: seat.folded,
+        detail: scored.get(id)?.detail ?? null,
+        won: seat.won,
+      }
     }),
-    summary: winners.length
-      ? `${winnerNames} win${winners.length > 1 ? '' : 's'} ${amount} with ${detail}.`
+    summary: winnerIds.length
+      ? `${names.join(' & ')} win${winnerIds.length > 1 ? '' : 's'} ${amount} with ${detail}.`
       : 'The pot goes back to the table.',
   }
   note(state, state.result.summary)
@@ -352,14 +492,91 @@ export function leave(state, id) {
   }
 }
 
-/** Nobody should win by letting the clock run out. */
+/* -------------------------------------------------------------------------- */
+/* The house players                                                          */
+/* -------------------------------------------------------------------------- */
+
+function preflopStrength(cards) {
+  const [a, b] = cards.map((card) => card.r).sort((x, y) => y - x)
+  const suited = cards[0].s === cards[1].s
+  if (a === b) return a >= 10 ? 0.82 : a >= 7 ? 0.66 : 0.54
+  let strength = 0.24 + (a - 2) / 12 * 0.2 + (b - 2) / 12 * 0.12
+  if (a === 14 && b >= 10) strength += 0.12
+  if (suited) strength += 0.05
+  if (a - b === 1) strength += 0.04
+  return Math.min(0.86, strength)
+}
+
+function handStrength(state, seat) {
+  if (state.board.length < 3) return preflopStrength(seat.cards)
+  const ev = bestOf([...seat.cards, ...state.board])
+  const byCategory = [0.2, 0.45, 0.62, 0.78, 0.86, 0.9, 0.95, 0.98, 0.99]
+  return byCategory[ev.cat] ?? 0.5
+}
+
+function botAction(state, id) {
+  const seat = state.seats[id]
+  const legal = legalActions(state, id)
+  if (!legal) return { type: 'check' }
+  const live = state.order.filter((other) => !state.seats[other].folded).length
+  const strength = Math.min(0.99, handStrength(state, seat) + (Math.random() - 0.5) * 0.06)
+  const potOdds = legal.toCall > 0 ? legal.toCall / (legal.pot + legal.toCall) : 0
+  const aggression = BOTS.find((bot) => bot.id === id)?.aggression ?? 1
+
+  if (!legal.canRaise) {
+    if (legal.toCall === 0) return { type: 'check' }
+    return strength >= potOdds - 0.02 ? { type: 'call' } : { type: 'fold' }
+  }
+  const raiseTo = (target) => ({
+    type: 'raise',
+    to: Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, Math.round(target / 5) * 5)),
+  })
+
+  if (legal.toCall === 0) {
+    if (strength > 0.78) return raiseTo(Math.round(legal.pot * 0.7))
+    if (strength > 0.58) return raiseTo(Math.max(BIG_BLIND * 2, Math.round(legal.pot * 0.45)))
+    if (strength > 0.4 && Math.random() < 0.14 * aggression) return raiseTo(BIG_BLIND * 2)
+    return { type: 'check' }
+  }
+
+  if (strength > 0.85 && Math.random() < 0.7) return raiseTo(state.currentBet + Math.round(legal.pot * 0.6))
+  if (strength >= potOdds + 0.04) {
+    if (live === 2 && Math.random() < 0.12 * aggression) return raiseTo(state.currentBet + Math.round(legal.pot * 0.5))
+    return { type: 'call' }
+  }
+  if (strength >= potOdds - 0.03 && Math.random() < 0.3) return { type: 'call' }
+  if (Math.random() < 0.03 * aggression) return raiseTo(state.currentBet + BIG_BLIND * 3)
+  return { type: 'fold' }
+}
+
+/**
+ * Lets the house act, one chair per call and only after a short beat, so the
+ * clients see each house move instead of a whole street at once.
+ */
+export function tick(state, now = Date.now()) {
+  if (state.phase !== 'betting' || !state.turn) return false
+  const seat = state.seats[state.turn]
+  if (!seat?.bot) return false
+  if (now - (state.turnAt ?? 0) < BOT_DELAY_MS) return false
+  const legal = legalActions(state, state.turn)
+  if (!legal) return false
+  try {
+    applyAction(state, state.turn, botAction(state, state.turn), legal)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Nobody wins by letting the clock run out. */
 export function autoAct(state) {
   if (state.phase !== 'betting' || !state.turn) return false
+  if (state.seats[state.turn]?.bot) return false
   if (Date.now() - (state.turnAt ?? 0) < TIMEOUT_MS) return false
   const legal = legalActions(state, state.turn)
   if (!legal) return false
   try {
-    act(state, state.turn, legal.canCheck ? { type: 'check' } : { type: 'fold' })
+    applyAction(state, state.turn, legal.canCheck ? { type: 'check' } : { type: 'fold' }, legal)
     return true
   } catch {
     return false
@@ -371,9 +588,21 @@ export function publicState(state, viewerId) {
   for (const [id, seat] of Object.entries(state.seats)) {
     seats[id] = { id, ...hiddenSeat(seat, viewerId, state) }
   }
+  const players = Object.values(state.seats)
+    .map((seat) => ({
+      id: seat.id,
+      login: seat.login,
+      seat: state.order.indexOf(seat.id) === -1 ? Number.MAX_SAFE_INTEGER : state.order.indexOf(seat.id),
+      bot: Boolean(seat.bot),
+      stack: seat.stack,
+      chips: seat.stack,
+      sittingOut: Boolean(seat.sittingOut),
+    }))
+    .sort((a, b) => a.seat - b.seat || a.login.localeCompare(b.login))
+
   const legal = state.phase === 'betting' ? legalActions(state, viewerId) : null
-  const pot = potOf(state)
   return {
+    players,
     poker: {
       kind: 'holdem',
       label: "Texas Hold'em",
@@ -382,7 +611,7 @@ export function publicState(state, viewerId) {
       street: state.street,
       streetLabel: STREET_LABEL[state.street] ?? 'Waiting',
       board: state.board,
-      pot,
+      pot: potOf(state),
       currentBet: state.currentBet,
       minRaise: state.minRaise,
       turn: state.turn,
@@ -395,10 +624,8 @@ export function publicState(state, viewerId) {
       result: state.result,
       log: state.log,
       deckLeft: state.deck.length,
+      maxSeats: MAX_SEATS,
+      botSeats: Object.values(state.seats).filter((seat) => seat.bot).length,
     },
   }
-}
-
-export function stackOf(state, id) {
-  return state.seats[id]?.stack ?? null
 }

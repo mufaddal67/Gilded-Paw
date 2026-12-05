@@ -3,6 +3,7 @@ import { session } from '../lib/session.js'
 import { cardHTML, esc, fmt } from './dom.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
+import { playDeals } from './sfx.js'
 
 const RESULT_LABEL = {
   win: 'Wins',
@@ -26,7 +27,17 @@ export function mountTable(root, ctx) {
   let lastPaint = ''
   let stop = false
   let celebratedRound = 0
+  const seenCards = new Set()
   const poker = createPokerView()
+
+  /** A card flips and flicks only the first time it is painted. */
+  function dealt(card, key, delay = 0) {
+    const isNew = !seenCards.has(key)
+    if (isNew) seenCards.add(key)
+    return cardHTML(cardOf(card), {
+      size: 'sm', enter: isNew, flip: isNew, delay: isNew ? delay : 0,
+    })
+  }
 
   if (!tableId) {
     root.innerHTML = '<section class="screen"><article class="panel empty-panel"><h2>No table selected</h2><p>Pick one from the online menu.</p><button class="btn gold" data-goto="online">Online tables</button></article></section>'
@@ -51,7 +62,9 @@ export function mountTable(root, ctx) {
         <em>${fmt(player.chips)} chips${player.online ? '' : ' · away'}</em>
       </div>
       <div class="seat-cards">
-        ${seat.cards.length ? seat.cards.map((card) => cardHTML(cardOf(card), { size: 'sm' })).join('') : '<span class="seat-empty">no cards</span>'}
+        ${seat.cards.length
+          ? seat.cards.map((card, index) => dealt(card, `${view.round}:${player.id}:${index}:${card.r}${card.s}`, index * 110)).join('')
+          : '<span class="seat-empty">no cards</span>'}
         ${seat.total !== null && seat.total !== undefined ? `<span class="seat-total">${seat.total}</span>` : ''}
       </div>
       <div class="seat-foot">
@@ -88,8 +101,15 @@ export function mountTable(root, ctx) {
       <div class="dealer-row">
         <div class="seat-head"><strong>The house</strong><em>${view.dealer.hidden ? 'hole card down' : `total ${view.dealer.total}`}</em></div>
         <div class="seat-cards">
-          ${view.dealer.cards.map((card) => cardHTML(cardOf(card), { size: 'sm' })).join('')}
-          ${view.dealer.hidden ? cardHTML(null, { size: 'sm', back: true }) : ''}
+          ${view.dealer.cards.map((card, index) => dealt(card, `${view.round}:dealer:${index}:${card.r}${card.s}`, index * 110)).join('')}
+          ${view.dealer.hidden
+            ? cardHTML(null, {
+              size: 'sm',
+              back: true,
+              enter: !seenCards.has(`${view.round}:dealer:hole`),
+              flip: !seenCards.has(`${view.round}:dealer:hole`),
+            })
+            : ''}
         </div>
       </div>
       <div class="online-seats">
@@ -145,9 +165,11 @@ export function mountTable(root, ctx) {
 
   function rules() {
     if (isPoker()) return `<ul class="rules">
-      <li>Heads-up: two players, one friend each side</li>
+      <li>${view.poker.kind === 'draw'
+        ? 'Heads-up: one friend across the table'
+        : 'Five chairs: friends first, then the house fills the rest'}</li>
       <li>${poker.rules(view)}</li>
-      <li>Hole cards stay hidden until the showdown — a folded hand is shown</li>
+      <li>Hole cards stay hidden until the showdown — a folded hand is always shown</li>
       <li>45 seconds on the clock, then the table checks or folds for you</li>
     </ul>`
     return `<ul class="rules">
@@ -199,6 +221,9 @@ export function mountTable(root, ctx) {
         </aside>
       </div>
     </section>`
+
+    playDeals(root)
+    if (view.dealer?.hidden) seenCards.add(`${view.round}:dealer:hole`)
 
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelectorAll('[data-invite]').forEach((button) => {

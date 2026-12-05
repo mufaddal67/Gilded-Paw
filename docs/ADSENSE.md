@@ -1,0 +1,109 @@
+# Google AdSense setup
+
+The room serves two kinds of ads, both from Google AdSense:
+
+- **Display units** — one in the chip cage (shown when a stack runs low) and one
+  under the lobby tables. They earn revenue whether or not a player does
+  anything.
+- **Rewarded ads** — the "watch an ad, get chips" break in the cage. These use
+  Google's **Ad Placement API** (`adBreak`), which Google enables per site. Until
+  it is enabled the button stays disabled and says so; nothing else changes.
+
+With no publisher configured nothing is loaded and the cage simply leaves the
+ad card out — there are no fake ads in the production build any more.
+
+## What is already in the repository
+
+| File | What it does |
+| --- | --- |
+| `src/lib/adsense.js` | Reads the env vars, injects the AdSense tag once, wraps `adConfig` / `adBreak` |
+| `src/ui/adslot.js` | Renders an `<ins class="adsbygoogle">` unit and pushes it after paint |
+| `src/ui/cage.js` | Ad card in the chip cage + the rewarded-chips button |
+| `src/ui/lobby.js` | Lobby banner unit |
+| `public/ads.txt` | The publisher authorisation file AdSense asks for |
+| `public/privacy.html` | A crawlable privacy policy page for the review |
+| `.env.example` | The three variables to fill in |
+
+## Steps
+
+1. **Create the AdSense account** at
+   <https://www.google.com/adsense/start/> and sign in with the Google account
+   that should own the site.
+
+2. **Add the site.** Sites → Add site → `gilded-paw.vercel.app`.
+   AdSense asks you to verify ownership. The easiest route here is the **ads.txt
+   snippet** it offers, because this repository already ships the file:
+   open `public/ads.txt`, uncomment the last line and paste your publisher id
+   (drop the `ca-` prefix), then deploy.
+
+   ```
+   google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0
+   ```
+
+   Check it is live at <https://gilded-paw.vercel.app/ads.txt> before asking
+   AdSense to verify. If you would rather use the meta-tag route, set
+   `VITE_ADSENSE_CLIENT` (step 4) and deploy — the app injects
+   `<meta name="google-adsense-account">` for you.
+
+3. **Create the two ad units.** Ads → By ad unit → Display ads.
+
+   - *Chip cage* — responsive display. Copy its **data-ad-slot** number.
+   - *Lobby banner* — responsive display (horizontal reads best). Copy its slot
+     number.
+
+   You do not need to paste any snippet into the HTML; the app builds the
+   `<ins>` tags from the slot numbers.
+
+4. **Set the environment variables in Vercel.**
+   Project → Settings → Environment Variables → add these for Production (and
+   Preview if you want ads there too):
+
+   | Name | Value |
+   | --- | --- |
+   | `VITE_ADSENSE_CLIENT` | `ca-pub-1234567890123456` |
+   | `VITE_ADSENSE_SLOT_CAGE` | the chip-cage slot number |
+   | `VITE_ADSENSE_SLOT_LOBBY` | the lobby slot number |
+
+   Redeploy afterwards (Deployments → ⋯ → Redeploy) so Vite bakes them into the
+   bundle. These are public values: they end up in the JavaScript either way.
+
+5. **Request review.** AdSense → Sites → your site → Request review. Approval can
+   take a few days. Ads only serve after approval; errors in the browser console
+   until then (`adsbygoogle.push() error: No slot size for availableWidth`) are
+   normal on an unapproved site.
+
+6. **Turn on rewarded ads (optional).** Once the site is approved, ask in
+   AdSense for ad breaks / the Ad Placement API for the site. Nothing needs
+   changing in the code: `rewardedAdsAvailable()` checks for `window.adBreak`,
+   and the cage button switches from "Rewarded ads waiting on Google" to
+   "Watch an ad · +500 chips" by itself on the next load.
+
+## Testing locally
+
+```sh
+cp .env.example .env     # then fill in a test client + slot
+bun run dev
+```
+
+Without a `.env` the ad units render nothing, which is the intended
+development state. A quick way to confirm the reward path without Google is to
+open the browser console and define a stub before the cage paints:
+
+```js
+window.adBreak = ({ adViewed, adBreakDone }) => { adViewed(); adBreakDone({ breakStatus: 'viewed' }) }
+```
+
+That makes the button live and pays out through the same code path the real API
+uses.
+
+## House rules for staying compliant
+
+- Never click your own ads, and do not ask friends or players to click them. The
+  room only ever pays chips for a **watched rewarded break**, never for a click.
+- Do not place an ad unit where it can be mistaken for a button or a table
+  control; both placements sit inside their own labelled `Advertisement` box.
+- Keep the privacy policy reachable — it is linked in the footer at
+  `/privacy.html` and must stay on the site for as long as ads run.
+- EU/UK visitors need a consent message; AdSense offers one under
+  Privacy & messaging → GDPR (and the newer IAB TCF message). Turn it on before
+  serving ads in those regions.

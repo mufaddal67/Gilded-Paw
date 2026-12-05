@@ -18,6 +18,26 @@ update; the commit for it is linked by message in the history.
   back. Bets are validated against the minimum, the maximum and your stack.
 - Win confetti on the seat that won, in every online game — including the
   opponent's seat when they take your chips.
+- Online Hold'em is now five seats: friends take a chair first and the house
+  fills whatever is left, so a lone host still gets a full table and more
+  friends can join between hands. Side pots, `tick` for the house players.
+- The online menu is three separate game cards (blackjack, Hold'em, draw) with
+  a code panel and the two table lists below, and the room/table screens are
+  wider with more breathing room.
+- Betting no longer blinks the screen on phones. The whole `.screen` used to
+  be replaced on every chip tap, which replayed the 0.35 s fade-in from
+  transparent over the dark page; the fade now belongs to arriving at a screen
+  (`is-arriving`, set in `navigate`) and never replays on a repaint.
+- Cards flip for 0.72 s with a small settle instead of snapping in 0.46 s, and
+  every deal opens with a felt scrape (`sound.scrape`) under the per-card
+  flicks. Online tables flip only cards that are new to the felt, so a poll or
+  a bet cannot restart an animation.
+- Google AdSense replaces the fake "rewarded ad" card. `src/lib/adsense.js`
+  loads the tag from `VITE_ADSENSE_CLIENT` and plays Google's Ad Placement API
+  rewarded break; `src/ui/adslot.js` renders the two display units (chip cage,
+  lobby). Without a publisher configured no ad space renders at all.
+- `public/ads.txt`, `/privacy.html` and `docs/ADSENSE.md` cover the publisher
+  authorisation file, the policy page AdSense reviews, and click-by-click setup.
 - Table chat between hands.
 - Deploying on Freebuff Sites: the Worker path there still needs a D1 database
   bound as `DB`; Vercel is covered by the entry below.

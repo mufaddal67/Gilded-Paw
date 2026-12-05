@@ -260,8 +260,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   max-width: 1180px;
   margin: 0 auto;
   padding: 30px clamp(14px, 3vw, 26px) 56px;
-  animation: fade-in 0.35s ease both;
 }
+
+/* Only a fresh screen fades in. Repainting a screen in place must not replay
+   this: a screen that fades from nothing over a near-black page reads as a
+   blink on phones, and betting repaints several times a second. */
+.screen.is-arriving { animation: fade-in 0.32s ease both; }
 
 .footer {
   display: flex;
@@ -571,8 +575,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .card.back::after { border-color: rgba(231, 195, 116, 0.25); }
 .card.back .back-mark { color: var(--gold); font-size: calc(var(--cw) * 0.34); opacity: 0.9; }
 
-.card.enter { animation: deal-in 0.42s cubic-bezier(0.18, 0.9, 0.28, 1.06) backwards; }
-.card.enter.flip { animation-name: card-flip; animation-duration: 0.46s; }
+.card.enter { animation: deal-in 0.5s cubic-bezier(0.18, 0.9, 0.28, 1.06) backwards; }
+.card.enter.flip {
+  animation-name: card-flip;
+  animation-duration: 0.72s;
+  animation-timing-function: cubic-bezier(0.28, 0.62, 0.22, 1);
+}
 .board { perspective: 900px; }
 .card.win { box-shadow: 0 0 0 2px var(--gold), 0 0 22px rgba(231, 195, 116, 0.55), 0 10px 22px rgba(0, 0, 0, 0.32); }
 .card.dim { filter: grayscale(0.55) brightness(0.72); opacity: 0.65; }
@@ -584,9 +592,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 }
 
 @keyframes card-flip {
-  0% { opacity: 0; transform: perspective(760px) rotateY(-92deg) translateY(-12px); }
-  55% { opacity: 1; }
-  100% { opacity: 1; transform: perspective(760px) rotateY(0) translateY(0); }
+  0% { opacity: 0; transform: perspective(760px) rotateY(-94deg) translateY(-14px) scale(0.96); }
+  35% { opacity: 1; }
+  72% { transform: perspective(760px) rotateY(5deg) translateY(-2px) scale(1.01); }
+  100% { opacity: 1; transform: perspective(760px) rotateY(0) translateY(0) scale(1); }
 }
 
 .board-slot { display: flex; }
@@ -880,48 +889,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .streak-day.is-big { grid-column: auto; }
 }
 
-/* ---------------------------------------------------- rewarded ad stand-in */
+/* ------------------------------------------------------------ AdSense units */
 
-.adbreak {
-  position: fixed;
-  inset: 0;
-  z-index: 420;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(6, 3, 7, 0.88);
-  backdrop-filter: blur(6px);
-  animation: fade-in 0.18s ease both;
-}
-.adbreak-card {
-  width: min(420px, 100%);
-  padding: 22px;
-  border: 1px solid rgba(231, 195, 116, 0.28);
-  border-radius: 22px;
-  background: linear-gradient(170deg, #2b1c30, #150e18);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
-  text-align: center;
-}
-.adbreak-tag { color: var(--muted); font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; }
-.adbreak-art {
-  display: grid;
-  place-items: center;
-  height: 116px;
-  margin: 14px 0;
+.ad-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
+  margin: 10px 0;
+  padding: 10px 12px 12px;
+  border: 1px solid rgba(231, 195, 116, 0.16);
   border-radius: 16px;
-  background:
-    radial-gradient(circle at 50% 32%, rgba(231, 195, 116, 0.3), rgba(122, 40, 82, 0.24) 62%, transparent),
-    #140d17;
-  color: var(--gold);
-  font-size: 2.4rem;
+  background: rgba(0, 0, 0, 0.22);
 }
-.adbreak-card h2 { font-size: 1.5rem; }
-.adbreak-copy { margin-top: 4px; color: var(--muted); font-size: 0.84rem; }
-.adbreak-progress { height: 6px; margin: 16px 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.adbreak-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold-bright)); transition: width 0.3s linear; }
-.adbreak-count { min-height: 1.2em; margin-bottom: 12px; color: var(--muted); font-size: 0.74rem; }
-.adbreak-skip { padding: 8px 14px; font-size: 0.78rem; }
-.adbreak-card [data-collect] { width: 100%; }
+.ad-slot.is-sticky { position: sticky; top: 90px; }
+.ad-label { font-size: 0.58rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.ad-slot ins.adsbygoogle { display: block; width: 100%; min-height: 88px; }
+.cage-ad { margin: 12px 0 14px; }
+.lobby-ad { margin: 26px 0 0; }
+.lobby-ad ins.adsbygoogle { min-height: 120px; }
+.footer-link { color: var(--gold); text-decoration: underline; }
+.footer-link:hover { color: var(--gold-bright); }
 
 /* ------------------------------------------------------------ short stack */
 
@@ -1437,7 +1425,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
    looping and decorative animation. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .screen { animation: none; }
+  .screen.is-arriving { animation: none; }
   .dots i { animation: none; opacity: 0.7; }
   .seat.is-turn { animation: none; }
   *, *::before, *::after { transition-duration: 0.001ms !important; }
@@ -1633,11 +1621,47 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 
 /* online poker */
 
-.poker-felt { gap: 12px; }
-.poker-top, .poker-bottom { display: flex; }
-.poker-bottom { justify-content: flex-end; }
-.poker-top .poker-seat { width: 100%; }
-.poker-bottom .poker-seat { width: min(100%, 340px); }
+/* roomier online screens */
+.room-screen, .online-screen { max-width: 1320px; }
+.online-screen { display: flex; flex-direction: column; gap: 22px; }
+.online-screen .page-head { margin-bottom: 2px; }
+.online-games { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 24px;
+  border: 1px solid rgba(231, 195, 116, 0.18);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(231, 195, 116, 0.13), transparent 55%),
+    linear-gradient(165deg, rgba(46, 30, 46, 0.7), rgba(23, 14, 24, 0.88));
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35);
+}
+.game-card h2 { font-size: clamp(1.3rem, 2.4vw, 1.6rem); margin: 2px 0 0; }
+.game-blurb { color: #c6b6c9; font-size: 0.9rem; line-height: 1.55; margin: 0; }
+.game-facts { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 7px; font-size: 0.8rem; color: var(--muted); }
+.game-facts li::before { content: '✦'; color: var(--gold); margin-right: 8px; }
+.game-start { margin-top: auto; }
+.game-holdem { border-color: rgba(111, 214, 164, 0.24); }
+.game-draw { border-color: rgba(185, 138, 60, 0.3); }
+.join-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
+.join-panel h2 { font-size: 1.2rem; }
+.join-panel .panel-lede { margin: 6px 0 0; max-width: 46ch; }
+.join-form { margin: 0; flex: 1 1 300px; justify-content: flex-end; }
+.online-lists .panel { padding: 26px; }
+.online-lists .friend-rows { gap: 14px; }
+.how-panel { padding: 26px; }
+
+/* poker felt */
+.poker-felt { gap: 20px; padding: 26px; }
+.poker-seats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.poker-seats.is-multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.poker-me { display: flex; justify-content: center; }
+.poker-me .poker-seat { width: min(100%, 560px); }
+.poker-seat .seat-cards { gap: 6px; }
+.board-cards .card { --cw: 56px; }
+.poker-board { padding: 22px 16px; gap: 14px; }
 .poker-seat { position: relative; overflow: hidden; transition: border-color 160ms ease, box-shadow 160ms ease; }
 .poker-seat.is-folded { opacity: 0.72; }
 .poker-seat.is-folded .seat-cards { filter: grayscale(0.5); }
@@ -1673,6 +1697,18 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   0% { transform: translate(0, -10px) rotate(0deg); opacity: 0; }
   12% { opacity: 1; }
   100% { transform: translate(var(--dx), 130px) rotate(540deg); opacity: 0; }
+}
+.pill.ai { border-color: rgba(111, 214, 164, 0.4); color: var(--green); background: rgba(111, 214, 164, 0.12); }
+
+.room-grid { gap: 24px; }
+.room-side { gap: 18px; }
+.room-side .panel { padding: 24px; }
+.online-felt { padding: 26px; gap: 20px; }
+.poker-me .seat-foot { justify-content: flex-start; }
+
+@media (max-width: 1020px) {
+  .online-games { grid-template-columns: 1fr; }
+  .join-form { justify-content: stretch; }
 }
 
 @media (max-width: 1020px) {

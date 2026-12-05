@@ -113,6 +113,39 @@ export const sound = {
     }
   },
 
+  /**
+   * A card dragged across the felt: a longer, softer hiss that rises as the
+   * paper bites, catches twice on the nap, then trails off.
+   */
+  scrape(delay = 0) {
+    if (muted) return
+    const ac = ensure()
+    if (!ac || !noise) return
+    wake(ac)
+    const at = ac.currentTime + Math.max(0, Number(delay) || 0) / 1000 + 0.01
+    const src = ac.createBufferSource()
+    src.buffer = noise
+    src.playbackRate.value = 0.72 + Math.random() * 0.2
+    const filter = ac.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 1.15
+    filter.frequency.setValueAtTime(820 + Math.random() * 160, at)
+    filter.frequency.linearRampToValueAtTime(2400, at + 0.2)
+    filter.frequency.exponentialRampToValueAtTime(1450, at + 0.34)
+    const gain = ac.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.015, at + 0.03)
+    // Two little catches, so it reads as friction rather than one clean swipe.
+    gain.gain.exponentialRampToValueAtTime(0.028, at + 0.13)
+    gain.gain.exponentialRampToValueAtTime(0.042, at + 0.21)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.36)
+    src.connect(filter)
+    filter.connect(gain)
+    gain.connect(ac.destination)
+    src.start(at)
+    src.stop(at + 0.42)
+  },
+
   /** Clay on clay, when the chips hit the felt. */
   chip() {
     if (muted) return

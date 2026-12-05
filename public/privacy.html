@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy policy · The Gilded Paw</title>
+    <meta name="description" content="How The Gilded Paw handles player names, accounts, cookies and advertising." />
+    <meta name="theme-color" content="#120b12" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <style>
+      :root {
+        --bg: #120b12;
+        --panel: rgba(26, 17, 27, 0.9);
+        --line: rgba(231, 195, 116, 0.2);
+        --cream: #f7eeda;
+        --muted: #b9a7bc;
+        --gold: #e7c374;
+        --gold-bright: #f4d79a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px 20px 80px;
+        background:
+          radial-gradient(90% 60% at 50% 0%, rgba(122, 40, 82, 0.35), transparent 70%),
+          var(--bg);
+        color: var(--cream);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      main { max-width: 820px; margin: 0 auto; }
+      .kicker { margin: 0 0 6px; font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 0 0 4px; font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 700; }
+      .updated { margin: 0 0 26px; color: var(--muted); font-size: 0.85rem; }
+      article {
+        padding: 30px;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--panel);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      h2 { margin: 26px 0 8px; font-size: 1.1rem; }
+      h2:first-of-type { margin-top: 0; }
+      p { margin: 0 0 12px; color: #cfc0d2; font-size: 0.95rem; }
+      a { color: var(--gold-bright); }
+      a:hover { color: var(--gold); }
+      .back {
+        display: inline-block;
+        margin-top: 26px;
+        padding: 12px 22px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--gold-bright);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="kicker">The Gilded Paw · Card Room</p>
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated 4 December 2026.</p>
+
+      <article>
+        <h2>What this site is</h2>
+        <p>The Gilded Paw is a free, play-money card room. There is nothing to buy, no prizes and no
+        real-money gambling. Chips have no cash value and cannot be exchanged for anything.</p>
+
+        <h2>What is stored in your browser</h2>
+        <p>Your player name, chip stacks, daily reward streak and ad counters are kept in your
+        browser's local storage. They stay on your device unless you sign in to an online account.</p>
+
+        <h2>Online accounts</h2>
+        <p>If you create an account we store the username you choose, a salted password hash
+        (PBKDF2-SHA-256), your play-chip balance, and your friends and table invitations. We do not
+        ask for an email address and we never store your password in plain text. Session cookies are
+        <code>HttpOnly</code> and exist only to keep you signed in.</p>
+
+        <h2>Advertising</h2>
+        <p>This site shows advertising served by <strong>Google AdSense</strong>. Google and its
+        partners may use cookies and similar technologies to serve ads based on your prior visits to
+        this or other websites. Google's use of advertising cookies enables it and its partners to
+        serve ads to you based on your visit to this site and/or other sites on the internet.</p>
+        <p>You can opt out of personalised advertising by visiting
+        <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>,
+        and you can read how Google uses data from partner sites at
+        <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">policies.google.com/technologies/partner-sites</a>.
+        Visitors in regions that require consent are asked for it through Google's consent message.</p>
+
+        <h2>What we do not do</h2>
+        <p>We do not sell personal information, we do not run analytics profiles of our own, and we
+        never ask you to click an ad or pay for anything.</p>
+
+        <h2>Contact</h2>
+        <p>Questions about this policy or your data can go to the site owner through the address on
+        the repository's project page.</p>
+
+        <a class="back" href="/">Back to the room</a>
+      </article>
+    </main>
+  </body>
+</html>

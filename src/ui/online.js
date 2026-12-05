@@ -32,12 +32,40 @@ export function mountOnline(root, ctx) {
 
   const GAME_LABEL = { blackjack: 'Blackjack', holdem: "Hold'em", draw: 'Five-card draw' }
 
+  const GAME_CARDS = [
+    {
+      id: 'blackjack',
+      tag: 'Table 1 · Six-deck shoe',
+      title: 'Blackjack',
+      blurb: 'Take on the house cat. Build a bet from real chips and play it out hit by hit.',
+      facts: ['Up to 4 seats', 'Dealer stands on 17', 'Naturals pay 3:2'],
+      cta: 'Open a blackjack table',
+    },
+    {
+      id: 'holdem',
+      tag: 'Table 3 · No-limit',
+      title: "Texas Hold'em",
+      blurb: 'Five chairs around one felt. Friends take them first; the house fills whatever is left.',
+      facts: ['Up to 5 players', 'House fills empty chairs', 'All-ins · side pots'],
+      cta: "Open a Hold'em table",
+    },
+    {
+      id: 'draw',
+      tag: 'Table 5 · Single draw',
+      title: 'Five-Card Draw',
+      blurb: 'Just you and one friend: ante, trade the cards you do not want, then bet what is left.',
+      facts: ['Heads-up, 2 players', 'One draw each', 'Two betting rounds'],
+      cta: 'Open a draw table',
+    },
+  ]
+
   function tableCard(table, canJoin) {
     const names = table.players.map((p) => esc(p.login)).join(', ') || 'empty'
+    const seats = table.maxSeats ? ` · ${table.seats}/${table.maxSeats}` : ''
     return `<div class="friend-row">
       <div class="friend-who">
         <strong>${esc(GAME_LABEL[table.game] ?? 'Table')} · ${esc(table.code)}</strong>
-        <em>${names}${table.open ? '' : ' · full'}</em>
+        <em>${names}${seats}${table.open ? '' : ' · full'}</em>
       </div>
       <div class="friend-actions">
         <button class="btn ${canJoin ? 'gold' : ''}" data-open="${esc(table.id)}">
@@ -63,23 +91,28 @@ export function mountOnline(root, ctx) {
       ? tables.friends.map((table) => tableCard(table, table.open)).join('')
       : '<p class="friend-empty">No friend tables open right now.</p>'
 
-    return `<div class="friends-grid">
-      <article class="panel">
-        <h2>Start a table</h2>
-        <p class="panel-lede">A fresh table with a short join code. Your online chips sit down with you.</p>
-        <div class="online-actions">
-          <button class="btn gold big" data-create="blackjack" ${busy ? 'disabled' : ''}>Blackjack table</button>
-          <button class="btn" data-create="holdem" ${busy ? 'disabled' : ''}>Heads-up Hold'em</button>
-          <button class="btn" data-create="draw" ${busy ? 'disabled' : ''}>Heads-up five-card draw</button>
-        </div>
-        <form class="inline-form" data-join>
-          <input name="code" maxlength="6" placeholder="Table code" autocapitalize="characters" autocomplete="off" required />
-          <button class="btn" type="submit" ${busy ? 'disabled' : ''}>Join by code</button>
-        </form>
-        <p class="fine-print">Blackjack seats up to four, hit-or-stand against the house. The two poker tables
-        are heads-up: invite one friend, then the host starts the hand.</p>
-      </article>
+    return `<section class="online-games">
+      ${GAME_CARDS.map((game) => `<article class="game-card game-${game.id}">
+        <p class="kicker">${esc(game.tag)}</p>
+        <h2>${esc(game.title)}</h2>
+        <p class="game-blurb">${esc(game.blurb)}</p>
+        <ul class="game-facts">${game.facts.map((fact) => `<li>${esc(fact)}</li>`).join('')}</ul>
+        <button class="btn gold big game-start" data-create="${game.id}" ${busy ? 'disabled' : ''}>${esc(game.cta)}</button>
+      </article>`).join('')}
+    </section>
 
+    <article class="panel join-panel">
+      <div>
+        <h2>Have a code?</h2>
+        <p class="panel-lede">Every table has a short code. Type it in to sit down with the friend who sent it.</p>
+      </div>
+      <form class="inline-form join-form" data-join>
+        <input name="code" maxlength="6" placeholder="Table code" autocapitalize="characters" autocomplete="off" required />
+        <button class="btn" type="submit" ${busy ? 'disabled' : ''}>Join by code</button>
+      </form>
+    </article>
+
+    <div class="friends-grid online-lists">
       <article class="panel">
         <h2>Your tables</h2>
         <div class="friend-rows">${mine}</div>
@@ -89,17 +122,17 @@ export function mountOnline(root, ctx) {
         <h2>Friends' tables</h2>
         <div class="friend-rows">${friends}</div>
       </article>
+    </div>
 
-      <article class="panel how-panel">
-        <h2>At the online tables</h2>
-        <ul class="rules">
-          <li><strong>Hold'em</strong> — blinds 10 / 20, four betting rounds, all-ins and split pots.</li>
-          <li><strong>Five-card draw</strong> — ante 20, one draw, two betting rounds.</li>
-          <li><strong>Hidden cards</strong> — hole cards stay down until a showdown or a fold.</li>
-          <li><strong>Table chat</strong> — coming in a later update.</li>
-        </ul>
-      </article>
-    </div>`
+    <article class="panel how-panel">
+      <h2>At the online tables</h2>
+      <ul class="rules">
+        <li><strong>Hold'em</strong> — five chairs, blinds 10 / 20, four betting rounds, side pots.</li>
+        <li><strong>Five-card draw</strong> — heads-up, ante 20, one draw, two betting rounds.</li>
+        <li><strong>Hidden cards</strong> — hole cards stay down until a showdown or a fold.</li>
+        <li><strong>Table chat</strong> — coming in a later update.</li>
+      </ul>
+    </article>`
   }
 
   function render() {

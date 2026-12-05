@@ -23,7 +23,7 @@ const RULES = {
 }
 
 const BLURB = {
-  holdem: 'Heads-up no-limit Texas Hold’em. Two hole cards, five on the board, and the button alternates.',
+  holdem: 'No-limit Texas Hold’em, five chairs. Friends take a seat first; the house fills whatever is left.',
   draw: 'Heads-up five-card draw. Ante, trade the junk you do not want, then bet what is left.',
 }
 
@@ -32,6 +32,7 @@ export function createPokerView() {
   let raiseTo = null
   let lastHand = -1
   let lastResult = ''
+  let seenCards = new Set()
 
   function resetIfNewHand(view) {
     const hand = view.poker.hand
@@ -39,6 +40,14 @@ export function createPokerView() {
     lastHand = hand
     picked = new Set()
     raiseTo = null
+    seenCards = new Set()
+  }
+
+  /** True the first time a card is painted, so only new cards flip and flick. */
+  function fresh(key) {
+    if (seenCards.has(key)) return false
+    seenCards.add(key)
+    return true
   }
 
   function seatHTML(view, player, mine, popping) {
@@ -50,13 +59,25 @@ export function createPokerView() {
     const picking = mine && poker.kind === 'draw' && poker.phase === 'draw' && !seat.drawSubmitted
     const cards = seat.reveal
       ? seat.cards.map((card, index) => {
-        const cardEl = cardHTML(cardOf(card), { size: 'sm', win: (seat.won ?? 0) > 0 })
+        const isNew = fresh(`${poker.hand}:${player.id}:${index}:${card.r}${card.s}`)
+        const cardEl = cardHTML(cardOf(card), {
+          size: 'sm',
+          win: (seat.won ?? 0) > 0,
+          enter: isNew,
+          flip: isNew,
+          delay: isNew ? index * 90 : 0,
+        })
         if (!picking) return cardEl
         return `<button type="button" class="pick-card ${picked.has(index) ? 'is-picked' : ''}"
           data-pick="${index}" aria-pressed="${picked.has(index) ? 'true' : 'false'}"
           aria-label="Discard this card">${cardEl}</button>`
       }).join('')
-      : Array.from({ length: seat.hidden ?? 0 }, () => cardHTML(null, { back: true, size: 'sm' })).join('')
+      : Array.from({ length: seat.hidden ?? 0 }, (_, index) => {
+        const isNew = fresh(`${poker.hand}:back:${player.id}:${index}`)
+        return cardHTML(null, {
+          back: true, size: 'sm', enter: isNew, flip: isNew, delay: isNew ? index * 90 : 0,
+        })
+      }).join('')
 
     const badges = []
     if (seat.folded) badges.push('<span class="badge bad">Folded</span>')
@@ -72,7 +93,7 @@ export function createPokerView() {
       data-seat="${esc(player.id)}">
       ${popping ? seatConfettiHTML() : ''}
       <div class="seat-head">
-        <strong>${esc(player.login)}${player.host ? ' <span class="pill">host</span>' : ''}${mine ? ' <span class="pill">you</span>' : ''}</strong>
+        <strong>${esc(player.login)}${player.bot ? ' <span class="pill ai">AI</span>' : ''}${player.host ? ' <span class="pill">host</span>' : ''}${mine ? ' <span class="pill">you</span>' : ''}</strong>
         <em>${fmt(seat.stack ?? player.chips)} chips${player.online ? '' : ' · away'}</em>
       </div>
       <div class="seat-cards">${cards || '<span class="seat-empty">no cards yet</span>'}</div>
@@ -97,25 +118,27 @@ export function createPokerView() {
       lastResult = ''
     }
 
-    const opponent = view.players.find((player) => player.id !== view.you)
+    const opponents = view.players.filter((player) => player.id !== view.you)
     const me = view.players.find((player) => player.id === view.you)
-    const topSeat = opponent
-      ? seatHTML(view, opponent, false, popping.has(opponent.id))
-      : '<p class="seat-empty">Waiting for an opponent to take the other seat.</p>'
+    const topSeats = opponents.length
+      ? opponents.map((player) => seatHTML(view, player, false, popping.has(player.id))).join('')
+      : '<p class="seat-empty">Waiting for an opponent to take a seat.</p>'
     const bottomSeat = me ? seatHTML(view, me, true, popping.has(me.id)) : ''
 
     const board = poker.kind === 'holdem'
       ? Array.from({ length: 5 }, (_, index) => {
         const card = poker.board[index]
-        return card
-          ? cardHTML(cardOf(card), { size: 'sm' })
-          : '<span class="board-slot" aria-hidden="true"></span>'
+        if (!card) return '<span class="board-slot" aria-hidden="true"></span>'
+        const isNew = fresh(`${poker.hand}:board:${index}:${card.r}${card.s}`)
+        return cardHTML(cardOf(card), {
+          size: 'sm', enter: isNew, flip: isNew, delay: isNew ? index * 110 : 0,
+        })
       }).join('')
       : `<span class="draw-centre">${esc(poker.phase === 'draw' ? 'The draw' : poker.streetLabel)}</span>`
 
     const pot = poker.pot
     return `<div class="felt online-felt poker-felt">
-      <div class="poker-top">${topSeat}</div>
+      <div class="poker-seats ${opponents.length > 1 ? 'is-multi' : ''}">${topSeats}</div>
       <div class="poker-board">
         <div class="board-cards">${board}</div>
         <div class="pot-line">
@@ -123,7 +146,7 @@ export function createPokerView() {
           ${pot > 0 ? chipStackHTML(pot, { size: 'sm', label: true }) : '<span class="muted">no chips down</span>'}
         </div>
       </div>
-      <div class="poker-bottom">${bottomSeat}</div>
+      <div class="poker-me">${bottomSeat}</div>
       <div class="room-log">${(poker.log ?? []).slice(-3).map((line) => `<span>${esc(line)}</span>`).join('')}</div>
     </div>`
   }
@@ -135,7 +158,9 @@ export function createPokerView() {
     }
 
     if (poker.phase === 'waiting' || poker.phase === 'showdown') {
-      const seated = view.players.length === 2
+      const needed = poker.kind === 'draw' ? 2 : 1
+      const humans = view.players.filter((player) => !player.bot).length
+      const seated = humans >= needed
       const host = view.you === view.hostId
       return `<p class="panel-lede">${BLURB[poker.kind]}</p>
         ${poker.result ? `<p class="result-summary">${esc(poker.result.summary)}</p>` : ''}
@@ -144,7 +169,9 @@ export function createPokerView() {
                ${poker.hand ? 'Deal the next hand' : 'Start the hand'}
              </button>`
           : '<p class="fine-print">The host deals.</p>'}
-        ${seated ? '' : '<p class="fine-print">Heads-up only — invite one friend and wait for them to sit.</p>'}`
+        ${seated
+          ? ''
+          : '<p class="fine-print">Heads-up only — invite one friend and wait for them to sit.</p>'}`
     }
 
     if (poker.phase === 'draw') {

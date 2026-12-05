@@ -43,11 +43,12 @@ slightly while you are disconnected.
 - **Blackjack** — six-deck shoe reshuffled at 75% penetration, dealer stands on
   all 17s, blackjack 3:2, insurance 2:1, double after split, up to four hands.
   A basic-strategy readout for these exact rules sits under every hand.
-- **Texas Hold'em** — three seats, 10/20 blinds, rotating button, all-ins, side
-  pots, uncalled-bet returns, split pots with the odd chip to the first winner
-  left of the button. The bots simulate the remaining board to estimate equity,
-  then compare it with the pot odds.
-- **Five-card draw** — 20-chip ante, one betting round, one draw, a second
+- **Texas Hold'em** — three seats heads-up at home and five at the online
+  tables, 10/20 blinds, rotating button, all-ins, side pots, uncalled-bet
+  returns, split pots with the odd chip to the first winner left of the button.
+  The bots simulate the remaining board to estimate equity, then compare it
+  with the pot odds.
+- **Five-card draw** — 20-chip ante, a betting round, one draw, then a final
   betting round. The computer keeps pat hands, draws to pairs and four-flushes,
   and bluffs occasionally.
 
@@ -58,9 +59,14 @@ open the **chip cage**:
 
 - a seven-day calendar — one claim a day, day seven pays 1,000, and a missed
   day starts the streak over;
-- a rewarded ad for 500 chips, five times a day, routed through `src/lib/ads.js`
-  so a native AdMob shell can serve the real thing;
+- a rewarded ad for 500 chips, five times a day, served through Google AdSense's
+  Ad Placement API once Google enables it (`src/lib/adsense.js`);
 - a house tick when a stack is under 100 chips and the calendar is spent.
+
+The cage and the lobby also carry ordinary AdSense display units once
+`VITE_ADSENSE_CLIENT` and the slot ids are set — see
+[docs/ADSENSE.md](docs/ADSENSE.md). Without them the ad spaces are left out
+entirely; there is no placeholder ad in the production build.
 
 Chips are stored per player name in the browser — no login, no email. The
 smallest chip is 5, and every bet is built from 500 / 100 / 25 / 5.
@@ -84,9 +90,10 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   naturals pay 3:2. Splits, doubles and insurance stay at the single-player
   tables for now. Every seat shows its chip stack, your balance and a bet you
   can build from real chip denominations.
-- **Online Hold'em** — heads-up no-limit: blinds 10/20, four betting rounds,
-  all-ins, split pots, button alternates each hand. The host starts the hand
-  once a second player sits.
+- **Online Hold'em** — up to five seats, no-limit, blinds 10/20, four betting
+  rounds, all-ins and side pots, button alternates each hand. Friends take the
+  chairs first; the house fills any empty seat, so one player can start a game
+  and more friends can join later.
 - **Online five-card draw** — heads-up: ante 20, one draw each (tap the cards
   to trade), then two betting rounds.
 - **Hidden cards** — poker hole cards never leave the server until a showdown,

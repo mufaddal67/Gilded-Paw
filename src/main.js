@@ -12,6 +12,7 @@ import { mountAccount } from './ui/account.js'
 import { mountFriends } from './ui/friends.js'
 import { mountOnline } from './ui/online.js'
 import { mountTable } from './ui/table.js'
+import { loadAdsense } from './lib/adsense.js'
 
 const app = document.querySelector('#app')
 
@@ -63,6 +64,7 @@ app.innerHTML = `
     <span>Play-money chips only</span>
     <span>No purchases · no cash prizes</span>
     <span>Shuffles by cryptographic random</span>
+    <a class="footer-link" href="/privacy.html">Privacy &amp; ads</a>
   </footer>
 `
 
@@ -146,7 +148,7 @@ paintName()
 paintSound()
 
 function updateNav() {
-  app.querySelectorAll('[data-route]').forEach((button) => {
+  app.querySelectorAll('.nav [data-route]').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.route === route)
   })
 }
@@ -161,6 +163,9 @@ function navigate(next) {
   cleanup = screens[next](view, {
     wallet, navigate, openCage, openTable, session, tableId: currentTable,
   }) ?? null
+  // The fade belongs to arriving at a screen, not to painting inside one.
+  const arriving = view.firstElementChild
+  if (arriving?.classList.contains('screen')) arriving.classList.add('is-arriving')
   updateNav()
   paintWallet(wallet.balance)
   window.scrollTo({ top: 0 })
@@ -243,3 +248,7 @@ document.addEventListener('pointerdown', () => sound.unlock(), { once: true })
 
 navigate('lobby')
 registerServiceWorker()
+
+// AdSense is a single tag for the whole site; ad units fill themselves in when
+// their screen paints (src/ui/adslot.js).
+loadAdsense()
