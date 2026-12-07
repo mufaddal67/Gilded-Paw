@@ -357,13 +357,18 @@ export function mountTable(root, ctx) {
     }
   }
 
+  let polling = false
   async function load() {
+    if (polling || stop) return
+    polling = true
     try {
       const data = await api(`/api/tables/${tableId}`)
       view = data.table
       error = ''
     } catch (err) {
       error = err?.message ?? 'Lost the table.'
+    } finally {
+      polling = false
     }
     paint()
   }
@@ -386,18 +391,29 @@ export function mountTable(root, ctx) {
   // other until a click waited behind the whole pile. Now the next poll is
   // only scheduled once this one has answered, and an action in flight wins.
   let timer = 0
-  function schedulePoll() {
+  function schedulePoll(delay = 1500) {
     if (stop) return
+    clearTimeout(timer)
     timer = setTimeout(async () => {
       if (stop) return
       if (document.visibilityState !== 'hidden' && !busy) await load()
       schedulePoll()
-    }, 2000)
+    }, delay)
   }
   schedulePoll()
+
+  // Coming back to the tab should not wait out the rest of the tick.
+  const wake = () => {
+    if (document.visibilityState === 'visible' && !stop) {
+      load()
+      schedulePoll()
+    }
+  }
+  document.addEventListener('visibilitychange', wake)
 
   return () => {
     stop = true
     clearTimeout(timer)
+    document.removeEventListener('visibilitychange', wake)
   }
 }

@@ -347,11 +347,21 @@ export function createApp({ db }) {
    * a bet is placed or a round settles.
    */
   async function syncStacks(state) {
+    const pairs = []
     for (const [id, seat] of Object.entries(state.seats ?? {})) {
       if (typeof seat.stack !== 'number') continue
       if (id.startsWith('bot:')) continue // the house plays with house chips
-      await db.run('UPDATE users SET chips = ? WHERE id = ?', [Math.max(0, Math.round(seat.stack)), id])
+      pairs.push([id, Math.max(0, Math.round(seat.stack))])
     }
+    if (!pairs.length) return
+    // One statement for the whole table: a hosted database charges a round trip
+    // per query, so writing each seat separately made every hand expensive.
+    const cases = pairs.map(() => 'WHEN ? THEN ?').join(' ')
+    const marks = pairs.map(() => '?').join(', ')
+    const params = []
+    for (const [id, chips] of pairs) params.push(id, chips)
+    for (const [id] of pairs) params.push(id)
+    await db.run(`UPDATE users SET chips = CASE id ${cases} END WHERE id IN (${marks})`, params)
   }
 
   /** Refreshes a table's display stacks from the account rows between hands. */
@@ -547,8 +557,21 @@ export function createApp({ db }) {
 
   async function getTable(request, tableId) {
     const user = await requireUser(request)
-    const table = await tableRow(tableId)
-    await joinTable(request, table.id, user)
+    // The table and this player's seat arrive together, which saves a round trip
+    // on the request every seated player makes every two seconds.
+    const row = await db.first(
+      `SELECT t.*, tp.seat AS my_seat FROM tables t
+       LEFT JOIN table_players tp ON tp.table_id = t.id AND tp.user_id = ?
+       WHERE t.id = ?`,
+      [user.id, tableId],
+    )
+    if (!row) throw notFound('That table has closed.')
+    const { my_seat: seat, ...table } = row
+    if (seat === null || seat === undefined) {
+      // A first visit takes a seat, so read the dealt state back before painting.
+      await joinTable(request, table.id, user)
+      return json(200, { table: await tableView(request, await tableRow(table.id), user) })
+    }
     return json(200, { table: await tableView(request, table, user) })
   }
 

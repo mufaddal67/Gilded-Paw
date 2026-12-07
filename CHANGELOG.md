@@ -18,6 +18,10 @@ update; the commit for it is linked by message in the history.
   stacked requests until a click waited behind the pile; presence is also
   written every 10 seconds instead of on every poll (`src/ui/table.js`,
   `server/app.js`).
+- Fewer round trips behind that lag: a table and the caller's seat now arrive in
+  one query instead of two, and every seat's chip stack is written with one
+  statement rather than one per player. Polls run every 1.5 s and refresh as
+  soon as the tab becomes visible again (`server/app.js`, `src/ui/table.js`).
 - Table chat on every online table (`POST /api/tables/:id/chat`, messages ride
   along in the table view). Seated players only, 240 characters, one message at
   a time; the room's 2-second repaint keeps the draft and the caret in place
