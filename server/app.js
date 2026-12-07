@@ -15,6 +15,9 @@ const PASSWORD_MIN = 8
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const PRESENCE_MS = 30_000
 const TABLE_TTL = 6 * 60 * 60 * 1000
+const CHAT_MAX = 240
+const CHAT_KEEP = 60
+const CHAT_GAP = 1200
 const ENGINES = { blackjack: bj, holdem, draw: drawPoker }
 
 const text = new TextEncoder()
@@ -299,6 +302,7 @@ export function createApp({ db }) {
     for (const table of stale) {
       await db.run('DELETE FROM table_players WHERE table_id = ?', [table.id])
       await db.run('DELETE FROM invites WHERE table_id = ?', [table.id])
+      await db.run('DELETE FROM table_messages WHERE table_id = ?', [table.id])
       await db.run('DELETE FROM tables WHERE id = ?', [table.id])
     }
   }
@@ -307,6 +311,15 @@ export function createApp({ db }) {
     const table = await db.first('SELECT * FROM tables WHERE id = ?', [tableId])
     if (!table) throw notFound('That table has closed.')
     return table
+  }
+
+  /** The last handful of messages on a table, oldest first. */
+  async function chatRows(tableId) {
+    const rows = await db.all(
+      'SELECT id, login, body, created_at FROM table_messages WHERE table_id = ? ORDER BY created_at DESC LIMIT ?',
+      [tableId, CHAT_KEEP],
+    )
+    return rows.reverse().map((row) => ({ id: row.id, login: row.login, body: row.body, at: row.created_at }))
   }
 
   async function members(tableId) {
@@ -418,6 +431,7 @@ export function createApp({ db }) {
         minBet: engine.MIN_BET,
         maxBet: engine.MAX_BET,
         maxSeats: engine.MAX_SEATS,
+        chat: await chatRows(table.id),
         ...view,
       }
       payload.players = (view.players ?? players).map((player) => ({
@@ -452,6 +466,7 @@ export function createApp({ db }) {
         online: now - p.updated_at < PRESENCE_MS,
         host: p.id === table.host_id,
       })),
+      chat: await chatRows(table.id),
       ...view,
     }
   }
@@ -556,6 +571,7 @@ export function createApp({ db }) {
     if (!remaining.length) {
       await db.run('DELETE FROM tables WHERE id = ?', [tableId])
       await db.run('DELETE FROM invites WHERE table_id = ?', [tableId])
+      await db.run('DELETE FROM table_messages WHERE table_id = ?', [tableId])
       return json(200, { closed: true })
     }
     if (table.host_id === user.id) {
@@ -655,6 +671,39 @@ export function createApp({ db }) {
     return json(200, { table: await tableView(request, table, user) })
   }
 
+  // ---- table chat ---------------------------------------------------------
+
+  /** Seated players only, one message at a time, plain text. */
+  async function sendChat(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    const seated = await db.first(
+      'SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?',
+      [table.id, user.id],
+    )
+    if (!seated) throw bad('Sit at the table before chatting.')
+
+    const message = String(body.body ?? '').replace(/\s+/g, ' ').trim()
+    if (!message) throw bad('Type something first.')
+    if (message.length > CHAT_MAX) throw bad(`Keep it under ${CHAT_MAX} characters.`)
+
+    const now = Date.now()
+    const last = await db.first(
+      'SELECT created_at FROM table_messages WHERE table_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1',
+      [table.id, user.id],
+    )
+    if (last && now - last.created_at < CHAT_GAP) {
+      throw new HttpError(429, 'One message at a time — give it a second.')
+    }
+
+    await db.run(
+      'INSERT INTO table_messages (id, table_id, user_id, login, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [crypto.randomUUID(), table.id, user.id, user.login, message, now],
+    )
+    await db.run('DELETE FROM table_messages WHERE table_id = ? AND created_at < ?', [table.id, now - TABLE_TTL])
+    return json(200, { chat: await chatRows(table.id) })
+  }
+
   // ---- invites ------------------------------------------------------------
 
   async function invite(request, body) {
@@ -715,6 +764,7 @@ export function createApp({ db }) {
       if (method === 'POST' && action === 'deal') return deal(request, tableId)
       if (method === 'POST' && action === 'act') return act(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'draw') return discardCards(request, tableId, await readBody(request))
+      if (method === 'POST' && action === 'chat') return sendChat(request, tableId, await readBody(request))
     }
 
     const inviteMatch = path.match(/^\/api\/invites\/([A-Za-z0-9-]+)\/(accept|decline)$/)

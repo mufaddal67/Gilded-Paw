@@ -106,9 +106,48 @@ let cleanup = null
 let route = 'lobby'
 let currentTable = null
 
+let shownBalance = null
+let tallyFrame = 0
+const quietMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+function settleWallet(value) {
+  shownBalance = value
+  walletValue.textContent = fmt(value)
+}
+
+// Walk the header counter from the old balance to the new one, so a win piles
+// chips on and a bet drains them instead of the number snapping.
+function tallyWallet(to) {
+  cancelAnimationFrame(tallyFrame)
+  const from = shownBalance
+  const delta = to - from
+  walletValue.classList.remove('is-gaining', 'is-losing')
+  void walletValue.offsetWidth // restart the tint if a tally interrupts another
+  walletValue.classList.add(delta > 0 ? 'is-gaining' : 'is-losing')
+
+  const started = performance.now()
+  const span = Math.min(1100, Math.max(400, Math.abs(delta) * 1.3))
+
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / span)
+    const eased = 1 - (1 - t) ** 3
+    if (t < 1) {
+      shownBalance = Math.round(from + delta * eased)
+      walletValue.textContent = fmt(shownBalance)
+      tallyFrame = requestAnimationFrame(step)
+      return
+    }
+    settleWallet(to)
+    walletValue.classList.remove('is-gaining', 'is-losing')
+  }
+  tallyFrame = requestAnimationFrame(step)
+}
+
 function paintWallet(balance) {
-  walletValue.textContent = fmt(balance)
   walletDot.hidden = !dailyFor(wallet.name).canClaim
+  if (balance === shownBalance) return
+  if (shownBalance === null || quietMotion.matches) settleWallet(balance)
+  else tallyWallet(balance)
 }
 
 function paintName() {

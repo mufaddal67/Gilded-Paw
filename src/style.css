@@ -134,7 +134,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .wallet:hover { border-color: rgba(231, 195, 116, 0.55); background: rgba(231, 195, 116, 0.1); }
 .wallet:active { transform: scale(0.97); }
 .wallet-label { font-size: 0.58rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
-#wallet-value { color: var(--gold); font-variant-numeric: tabular-nums; font-size: 1rem; line-height: 1; }
+#wallet-value { color: var(--gold); font-variant-numeric: tabular-nums; font-size: 1rem; line-height: 1; display: inline-block; }
+#wallet-value.is-gaining { animation: wallet-gain 0.62s cubic-bezier(0.2, 0.9, 0.3, 1); }
+#wallet-value.is-losing { animation: wallet-lose 0.62s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes wallet-gain {
+  0% { transform: scale(1); color: var(--gold); }
+  40% { transform: scale(1.14); color: var(--gold-bright); }
+  100% { transform: scale(1); color: var(--gold); }
+}
+@keyframes wallet-lose {
+  0% { transform: scale(1); color: var(--gold); }
+  40% { transform: scale(0.94); color: var(--coral); }
+  100% { transform: scale(1); color: var(--gold); }
+}
 .wallet-plus {
   display: grid;
   place-items: center;
@@ -889,6 +901,44 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .streak-day.is-big { grid-column: auto; }
 }
 
+/* ------------------------------------------------------------ table chat */
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+  margin: 10px 0;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+.chat-msg { margin: 0; font-size: 0.82rem; line-height: 1.35; color: var(--cream); }
+.chat-msg strong {
+  display: block;
+  font-size: 0.58rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--gold-deep);
+}
+.chat-msg span { display: block; overflow-wrap: anywhere; }
+.chat-msg.is-me strong { color: var(--gold); }
+.chat-msg.is-me span { color: var(--gold-bright); }
+.chat-empty { margin: 4px 0; color: var(--muted); font-size: 0.76rem; line-height: 1.4; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.84rem;
+}
+.chat-form input:focus { outline: none; border-color: rgba(231, 195, 116, 0.55); }
+.chat-form .btn { flex: none; }
+
 /* ------------------------------------------------------------ AdSense units */
 
 .ad-slot {
@@ -1428,6 +1478,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .screen.is-arriving { animation: none; }
   .dots i { animation: none; opacity: 0.7; }
   .seat.is-turn { animation: none; }
+  #wallet-value.is-gaining, #wallet-value.is-losing { animation: none; }
   *, *::before, *::after { transition-duration: 0.001ms !important; }
 }
 

@@ -100,6 +100,9 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   to trade), then two betting rounds.
 - **Hidden cards** — poker hole cards never leave the server until a showdown,
   except a folded hand, which is always shown.
+- **Table chat** — every online table has a chat panel beside the felt. Only the
+  players seated at that table can read or post; messages are plain text, capped
+  at 240 characters, one at a time, and they disappear with the table.
 
 Online chips are separate from the browser stack: 1,000 to start, stored on the
 server, touched only by online tables. The chip cage still tops up the local

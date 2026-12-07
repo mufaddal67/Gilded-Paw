@@ -17,6 +17,7 @@ const RESULT_LABEL = {
 const cardOf = (card) => ({ rank: card.r, suit: card.s })
 
 const BET_CHIPS = [10, 25, 100, 500]
+const CHAT_MAX = 240
 
 /** A live online table. The server deals; this screen only paints. */
 export function mountTable(root, ctx) {
@@ -27,6 +28,7 @@ export function mountTable(root, ctx) {
   let lastPaint = ''
   let stop = false
   let celebratedRound = 0
+  let chatDraft = ''
   const seenCards = new Set()
   const poker = createPokerView()
 
@@ -163,6 +165,65 @@ export function mountTable(root, ctx) {
         : 'Everyone needs a bet before the deal.'}</p>`
   }
 
+  function chatPanel() {
+    const myLogin = me()?.login ?? ''
+    const messages = view.chat ?? []
+    const rows = messages.length
+      ? messages.map((message) => `<p class="chat-msg${message.login === myLogin ? ' is-me' : ''}">
+          <strong>${esc(message.login)}</strong><span>${esc(message.body)}</span>
+        </p>`).join('')
+      : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this.</p>'
+    return `<article class="panel chat-panel">
+      <h2>Table chat</h2>
+      <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>
+      <form class="chat-form" data-chat-form>
+        <input type="text" name="message" maxlength="${CHAT_MAX}" value="${esc(chatDraft)}"
+          placeholder="Say something…" autocomplete="off" aria-label="Message the table" />
+        <button class="btn gold" type="submit">Send</button>
+      </form>
+    </article>`
+  }
+
+  /** Where the caret sits if the player is typing in chat, else null. */
+  function chatFocusState() {
+    const element = document.activeElement
+    if (!element || !element.closest?.('[data-chat-form]')) return null
+    return { caret: element.selectionStart ?? element.value.length }
+  }
+
+  /** The room repaints every two seconds, so the draft and the caret outlive it. */
+  function wireChat(root, focus) {
+    const form = root.querySelector('[data-chat-form]')
+    if (!form) return
+    const input = form.querySelector('input')
+    input.addEventListener('input', () => { chatDraft = input.value })
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const text = input.value.trim()
+      if (!text) return
+      postChat(text)
+    })
+    if (focus) {
+      input.focus()
+      const caret = Math.min(focus.caret, input.value.length)
+      input.setSelectionRange(caret, caret)
+    }
+  }
+
+  async function postChat(text) {
+    try {
+      const data = await api(`/api/tables/${tableId}/chat`, { method: 'POST', body: { body: text } })
+      if (data.chat) view.chat = data.chat
+      chatDraft = ''
+      error = ''
+    } catch (err) {
+      error = err?.message ?? 'That message did not send.'
+    }
+    lastPaint = ''
+    paint()
+    if (!error) root.querySelector('[data-chat-form] input')?.focus()
+  }
+
   function rules() {
     if (isPoker()) return `<ul class="rules">
       <li>${view.poker.kind === 'draw'
@@ -182,9 +243,15 @@ export function mountTable(root, ctx) {
 
   function paint() {
     if (!view) return
-    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker?.hand, view.poker?.currentBet, view.poker?.result, view.poker?.legal])
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker?.hand, view.poker?.currentBet, view.poker?.result, view.poker?.legal, view.chat?.length, view.chat?.at(-1)?.id])
     if (key === lastPaint) return
     lastPaint = key
+
+    // Keep the chat pinned to the newest line unless the reader scrolled back,
+    // and put the caret back if the player was mid-sentence when this repaint ran.
+    const oldLog = root.querySelector('[data-chat-log]')
+    const chatAtBottom = !oldLog || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 48
+    const chatFocus = chatFocusState()
 
     const pokerView = isPoker()
     const heading = pokerView
@@ -209,6 +276,7 @@ export function mountTable(root, ctx) {
             <h2>${heading}</h2>
             ${pokerView ? poker.side(view, busy) : blackjackControls()}
           </article>
+          ${chatPanel()}
           <article class="panel">
             <h2>Invite a friend</h2>
             <p class="panel-lede">Table code <strong class="code-badge">${esc(view.code)}</strong></p>
@@ -224,6 +292,10 @@ export function mountTable(root, ctx) {
 
     playDeals(root)
     if (view.dealer?.hidden) seenCards.add(`${view.round}:dealer:hole`)
+
+    const chatLog = root.querySelector('[data-chat-log]')
+    if (chatLog && chatAtBottom) chatLog.scrollTop = chatLog.scrollHeight
+    wireChat(root, chatFocus)
 
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelectorAll('[data-invite]').forEach((button) => {

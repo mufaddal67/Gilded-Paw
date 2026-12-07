@@ -56,6 +56,15 @@ const STATEMENTS = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, status)`,
+  `CREATE TABLE IF NOT EXISTS table_messages (
+    id TEXT PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    login TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS table_messages_table ON table_messages (table_id, created_at)`,
 ]
 
 // One promise per adapter: a process that talks to two databases (the test

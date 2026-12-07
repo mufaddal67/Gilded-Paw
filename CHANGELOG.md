@@ -9,6 +9,10 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Table chat on every online table (`POST /api/tables/:id/chat`, messages ride
+  along in the table view). Seated players only, 240 characters, one message at
+  a time; the room's 2-second repaint keeps the draft and the caret in place
+  (`src/ui/table.js`, `server/app.js`, `server/schema.js`).
 - The chip cage's "watch an ad for 500 chips" card is always built, even with no
   AdSense publisher set; only the display unit inside it is conditional. The
   button stays disabled with a note until Google enables ad breaks

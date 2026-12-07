@@ -105,7 +105,7 @@ local development (Vite proxies `/api` there). Each host is one small adapter
 with `all` / `first` / `run`; nothing in `server/app.js` knows which one it has.
 
 ```
-server/app.js        routes, sessions, friends, invites, tables, chip payouts
+server/app.js        routes, sessions, friends, invites, tables, table chat, payouts
 error.js             HttpError with a status and a player-safe message
 server/schema.js     the SQL schema, run once per process
 server/cards.js      shoe, hand values, compact { r, s } cards
@@ -124,7 +124,7 @@ src/lib/session.js   signed-in player, friends, invites, 12-second refresh
 src/ui/account.js    sign in / create account / account card
 src/ui/friends.js    friends list, requests, invites
 src/ui/online.js     start a table, join by code, friends' tables
-src/ui/table.js      the live table: dealer/seats shell, blackjack bets, invites
+src/ui/table.js      the live table: dealer/seats shell, blackjack bets, table chat, invites
 src/ui/poker.js      the poker felt: hidden cards, board, draw picks, seat confetti
 ```
 
