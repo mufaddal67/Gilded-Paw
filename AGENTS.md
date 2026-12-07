@@ -39,5 +39,21 @@ just hides it.
 - `bun run build` passes, and the screens you touched still mount.
 - Money still only moves through `wallet.set` / the server's `syncStacks` and
   round settlement; no silent rebuys.
-- `CHANGELOG.md` has a line under **Unreleased**, and `README.md` /
-  `ARCHITECTURE.md` are updated when behaviour or layout changed.
+- `CHANGELOG.md` has a line under **Unreleased** for every push, and
+  `README.md` / `ARCHITECTURE.md` are updated when behaviour or layout changed.
+
+## Writing a changelog line
+
+One bullet per push, at the top of **Unreleased**, newest first. Say what
+changed *and* why it matters — the reason a player notices it, or the trap the
+next developer would fall into without it. "Fewer round trips behind that lag:
+vendor pages now arrive in one query" beats "changed app.js".
+
+- Lead with the effect, then the detail, then the files in parentheses.
+- When it replaces something, name the old behaviour so the fix is legible
+  ("the 2-second tick used to start a new poll whether or not the last one had
+  answered").
+- A fix states the cause, not just the symptom; a feature states what it is for.
+- Numbers belong in the line: timers, caps, limits, denominations.
+- If a commit ships two unrelated things (a chat panel and a counter
+  animation), give each its own bullet — one commit is not one bullet.

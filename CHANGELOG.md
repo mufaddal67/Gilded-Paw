@@ -25,10 +25,16 @@ update; the commit for it is linked by message in the history.
   one query instead of two, and every seat's chip stack is written with one
   statement rather than one per player. Polls run every 1.5 s and refresh as
   soon as the tab becomes visible again (`server/app.js`, `src/ui/table.js`).
+- The header chip counter now counts up or down to its new total instead of
+  snapping to it, so a win reads as a change you can follow rather than a number
+  that silently swaps; it jumps straight to the total when the system asks for
+  reduced motion (`src/main.js`, `src/style.css`).
 - Table chat on every online table (`POST /api/tables/:id/chat`, messages ride
-  along in the table view). Seated players only, 240 characters, one message at
-  a time; the room's 2-second repaint keeps the draft and the caret in place
-  (`src/ui/table.js`, `server/app.js`, `server/schema.js`).
+  along in the table view). Only seated players can post, messages are plain
+  text capped at 240 characters and one at a time so nobody can flood the panel
+  mid-hand; the poll repaint keeps the draft and the caret in place, otherwise a
+  half-typed line would vanish between two polls (`src/ui/table.js`,
+  `server/app.js`, `server/schema.js`).
 - The chip cage's "watch an ad for 500 chips" card is always built, even with no
   AdSense publisher set; only the display unit inside it is conditional. The
   button stays disabled with a note until Google enables ad breaks
