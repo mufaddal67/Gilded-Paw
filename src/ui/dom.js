@@ -1,4 +1,9 @@
 import { SUIT_NAME, SUIT_SYMBOL, rankLabel } from '../lib/cards.js'
+import { CHIP_VALUES } from '../lib/chips.js'
+
+// Solid chips beside the raise slider, smallest first: tapping one adds that
+// much to the raise target instead of hunting along the slider.
+const RAISE_CHIPS = [...CHIP_VALUES].reverse()
 
 export const fmt = (value) => Math.round(Number(value) || 0).toLocaleString('en-US')
 
@@ -61,6 +66,10 @@ export function betControlsHTML({
         <input type="range" min="${minRaiseTo}" max="${maxRaiseTo}" step="5" value="${raiseTo}"
                data-raise-range aria-label="${verb} amount"
                ${maxRaiseTo <= minRaiseTo ? 'disabled' : ''}>
+        <div class="raise-chips">
+          ${RAISE_CHIPS.map((amount) => `<button type="button" class="raise-chip" data-raise-add="${amount}"
+                 aria-label="Add ${fmt(amount)} to the raise">+${fmt(amount)}</button>`).join('')}
+        </div>
         <div class="presets">
           <button type="button" data-preset="0.5">½ pot</button>
           <button type="button" data-preset="1">Pot</button>
@@ -89,6 +98,22 @@ export function wireBetControls(root, onAction, getRaise, setRaise, verb) {
       if (button) button.textContent = `${verb} ${fmt(getRaise())}`
     })
   }
+
+  function showRaise(value) {
+    setRaise(value)
+    if (range) range.value = String(getRaise())
+    const button = root.querySelector('[data-raise-btn]')
+    if (button) button.textContent = `${verb} ${fmt(getRaise())}`
+  }
+
+  root.querySelectorAll('[data-raise-add]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const low = Number(range?.min ?? 0)
+      const high = Number(range?.max ?? Number.MAX_SAFE_INTEGER)
+      const next = Math.min(high, Math.max(low, getRaise() + Number(button.dataset.raiseAdd)))
+      showRaise(next)
+    })
+  })
 
   root.querySelectorAll('[data-preset]').forEach((button) => {
     button.addEventListener('click', () => {

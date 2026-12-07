@@ -9,6 +9,10 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Solid chip buttons sit beside the raise slider in every mode (solo Hold'em,
+  solo five-card draw and online tables). Each tap adds 5, 25, 100 or 500 to
+  the raise target, clamped to the legal range, so a bet can be built up without
+  hunting along the slider (`src/ui/dom.js`, `src/style.css`).
 - Online tables poll one request at a time. The 2-second tick used to start a
   new poll whether or not the last one had answered, so a slow hosted database
   stacked requests until a click waited behind the pile; presence is also

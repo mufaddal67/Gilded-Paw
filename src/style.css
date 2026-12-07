@@ -1145,6 +1145,20 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   cursor: pointer;
 }
 .presets button:hover { color: var(--gold-bright); border-color: rgba(231, 195, 116, 0.5); }
+.raise-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.raise-chip {
+  padding: 5px 9px;
+  border: 1px solid rgba(231, 195, 116, 0.42);
+  border-radius: 999px;
+  background: rgba(231, 195, 116, 0.1);
+  color: var(--gold);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.raise-chip:hover { color: var(--gold-bright); border-color: rgba(231, 195, 116, 0.72); background: rgba(231, 195, 116, 0.18); }
+.raise-chip:active { transform: scale(0.95); }
 
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.9rem; }
 .dots { display: inline-flex; gap: 4px; }
