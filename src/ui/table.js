@@ -380,12 +380,24 @@ export function mountTable(root, ctx) {
 
   paint()
   load()
-  const timer = setInterval(() => {
-    if (!stop && document.visibilityState !== 'hidden') load()
-  }, 2000)
+
+  // One poll in flight at a time. A hosted database can take a second or two
+  // per request, and a fixed interval stacked those requests on top of each
+  // other until a click waited behind the whole pile. Now the next poll is
+  // only scheduled once this one has answered, and an action in flight wins.
+  let timer = 0
+  function schedulePoll() {
+    if (stop) return
+    timer = setTimeout(async () => {
+      if (stop) return
+      if (document.visibilityState !== 'hidden' && !busy) await load()
+      schedulePoll()
+    }, 2000)
+  }
+  schedulePoll()
 
   return () => {
     stop = true
-    clearInterval(timer)
+    clearTimeout(timer)
   }
 }

@@ -14,6 +14,7 @@ const LOGIN_RE = /^[A-Za-z0-9_.-]{3,18}$/
 const PASSWORD_MIN = 8
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const PRESENCE_MS = 30_000
+const PRESENCE_WRITE_MS = 10_000
 const TABLE_TTL = 6 * 60 * 60 * 1000
 const CHAT_MAX = 240
 const CHAT_KEEP = 60
@@ -382,10 +383,8 @@ export function createApp({ db }) {
     const table = await tableRow(tableId)
     const engine = engineOf(table)
     const already = await db.first('SELECT seat FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
-    if (already) {
-      await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [Date.now(), tableId, user.id])
-      return table
-    }
+    // tableView records presence for a returning player, so no write here.
+    if (already) return table
     const seated = await members(tableId)
     if (seated.length >= engine.MAX_SEATS) {
       throw bad(engine.MAX_SEATS === 2 ? 'That table is heads-up and already full.' : 'That table is full.')
@@ -407,8 +406,14 @@ export function createApp({ db }) {
 
   async function tableView(request, table, user) {
     const now = Date.now()
-    await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [now, table.id, user.id])
     const players = await members(table.id)
+    // Polling is every couple of seconds, and a hosted database charges a round
+    // trip per write. Refreshing presence five or six times less often is well
+    // inside the window that still counts a player as online.
+    const mine = players.find((player) => player.id === user.id)
+    if (!mine || now - mine.updated_at > PRESENCE_WRITE_MS) {
+      await db.run('UPDATE table_players SET updated_at = ? WHERE table_id = ? AND user_id = ?', [now, table.id, user.id])
+    }
     const state = JSON.parse(table.state)
     const engine = engineOf(table)
 
@@ -442,7 +447,7 @@ export function createApp({ db }) {
         sittingOut: Boolean(player.sittingOut),
         chips: player.stack ?? player.chips ?? 0,
         host: player.id === table.host_id,
-        online: Boolean(player.bot) || now - (seated.get(player.id)?.updated_at ?? now) < PRESENCE_MS,
+        online: Boolean(player.bot) || player.id === user.id || now - (seated.get(player.id)?.updated_at ?? now) < PRESENCE_MS,
       }))
       return payload
     }
@@ -463,7 +468,7 @@ export function createApp({ db }) {
         login: p.login,
         chips: p.chips,
         seat: p.seat,
-        online: now - p.updated_at < PRESENCE_MS,
+        online: p.id === user.id || now - p.updated_at < PRESENCE_MS,
         host: p.id === table.host_id,
       })),
       chat: await chatRows(table.id),

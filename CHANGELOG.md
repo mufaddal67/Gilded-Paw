@@ -9,6 +9,11 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online tables poll one request at a time. The 2-second tick used to start a
+  new poll whether or not the last one had answered, so a slow hosted database
+  stacked requests until a click waited behind the pile; presence is also
+  written every 10 seconds instead of on every poll (`src/ui/table.js`,
+  `server/app.js`).
 - Table chat on every online table (`POST /api/tables/:id/chat`, messages ride
   along in the table view). Seated players only, 240 characters, one message at
   a time; the room's 2-second repaint keeps the draft and the caret in place
