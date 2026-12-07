@@ -140,7 +140,9 @@ their own cards, a folded hand, or everything at showdown.
 Hold'em seats the humans first and then fills the empty chairs with the four
 house players, so a table always has five hands and one host can start a game.
 The house acts through `tick`, which moves at most one bot per poll after a
-short beat — the clients poll every two seconds, which paces the table.
+short beat — the clients poll every 1.5 seconds, one request in flight at a
+time, which paces the table. `AGENTS.md` lists how to recheck that in the
+browser's Network panel when online play feels slow.
 
 Decisions worth keeping:
 

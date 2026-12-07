@@ -9,6 +9,9 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- `AGENTS.md` records the recheck process, including reading the browser's
+  Network panel for online tables: polls must stay one request in flight at a
+  time, ~1.5 s apart, and an interaction must be one POST plus the next GET.
 - Solid chip buttons sit beside the raise slider in every mode (solo Hold'em,
   solo five-card draw and online tables). Each tap adds 5, 25, 100 or 500 to
   the raise target, clamped to the legal range, so a bet can be built up without
