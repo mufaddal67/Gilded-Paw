@@ -18,6 +18,10 @@ update; the commit for it is linked by message in the history.
 - Sections breathe more on a phone and on a wide screen: cards, panels, cage
   cards and the action bar are spaced further apart and the page runs longer
   instead of packing everything into one screen (`src/style.css`).
+- The friends screen in particular: its page-head buttons no longer sit flush
+  against the first panel, friend rows and the add-friend form get more room,
+  and the panel padding grows, so nothing in that menu reads as crowded
+  (`src/style.css`).
 - `AGENTS.md` records the recheck process, including reading the browser's
   Network panel for online tables: polls must stay one request in flight at a
   time, ~1.5 s apart, and an interaction must be one POST plus the next GET.

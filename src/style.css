@@ -1405,7 +1405,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .action-buttons { gap: 12px; }
   .bet-actions { gap: 12px; }
   .bet-chips { gap: 12px; }
-  .friend-actions { gap: 10px; }
+  .friend-actions { gap: 12px; }
   .online-actions, .account-actions, .page-actions, .broke-actions { gap: 12px; }
   .insurance-actions { gap: 12px; }
   .bet-controls .raise-slider { gap: 12px; }
@@ -1651,29 +1651,31 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 
 /* friends + online */
 
-.friends-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.friend-rows { display: flex; flex-direction: column; gap: 12px; margin-bottom: 10px; }
+.friends-screen .page-head { margin-bottom: 18px; }
+.friends-screen .panel { padding: 24px; }
+.friends-grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.friend-rows { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
 .friend-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 14px;
+  padding: 14px 16px;
   border: 1px solid rgba(231, 195, 116, 0.14);
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.22);
 }
-.friend-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.friend-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .friend-who strong { font-size: 0.92rem; display: flex; align-items: center; gap: 7px; }
 .friend-who em { font-style: normal; font-size: 0.74rem; color: var(--muted); }
-.friend-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.friend-empty, .friend-pending { color: var(--muted); font-size: 0.84rem; padding: 6px 2px; }
+.friend-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.friend-empty, .friend-pending { color: var(--muted); font-size: 0.84rem; padding: 10px 4px; }
 .online-dot, .offline-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .online-dot { background: var(--green); box-shadow: 0 0 8px rgba(111, 214, 164, 0.7); }
 .offline-dot { background: #5c4d5e; }
-.inline-form { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.inline-form { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
 .inline-form input { flex: 1; min-width: 150px; }
-.online-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
+.online-actions { display: flex; flex-wrap: wrap; gap: 14px; margin: 22px 0; }
 .code-badge { letter-spacing: 0.18em; color: var(--gold-bright); font-family: var(--font-ui); }
 
 /* live table */
@@ -1810,8 +1812,10 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 @media (max-width: 760px) {
   .account-meta { display: none; }
   .account-btn { padding: 4px; }
-  .friend-row { flex-direction: column; align-items: stretch; }
-  .friend-actions { justify-content: flex-start; }
+  .friend-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .friend-actions { justify-content: flex-start; gap: 12px; }
+  .friends-screen .page-head { margin-bottom: 14px; }
+  .friends-screen .panel { padding: 20px; }
   .online-felt { padding: 14px; }
   .dealer-row { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
