@@ -9,6 +9,15 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- More room between buttons on a phone, and a pill behind the ones that had
+  none. Rows that sat 4–6 px apart (raise chips, pot presets, nav items, friend
+  actions, online seat actions) now keep at least 9–12 px, so nothing looks like
+  it is about to merge into its neighbour; the nav tabs, pot presets and the
+  "create an account" link gained the same bordered bubble the other buttons
+  have (`src/style.css`).
+- Sections breathe more on a phone and on a wide screen: cards, panels, cage
+  cards and the action bar are spaced further apart and the page runs longer
+  instead of packing everything into one screen (`src/style.css`).
 - `AGENTS.md` records the recheck process, including reading the browser's
   Network panel for online tables: polls must stay one request in flight at a
   time, ~1.5 s apart, and an interaction must be one POST plus the next GET.

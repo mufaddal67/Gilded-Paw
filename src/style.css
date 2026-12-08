@@ -98,21 +98,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .brand-text strong { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.01em; }
 .brand-text em { font-style: normal; font-size: 0.58rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
 
-.nav { display: flex; gap: 2px; margin-left: auto; }
+.nav { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .nav button {
   padding: 8px 13px;
-  border: 0;
+  border: 1px solid rgba(231, 195, 116, 0.16);
   border-radius: 999px;
-  background: none;
+  background: rgba(255, 255, 255, 0.045);
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 500;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.nav button:hover { color: var(--cream); background: rgba(255, 255, 255, 0.06); }
+.nav button:hover { color: var(--cream); background: rgba(255, 255, 255, 0.09); border-color: rgba(231, 195, 116, 0.4); }
 .nav button.is-active {
   color: #2a1a10;
+  border-color: rgba(255, 255, 255, 0.34);
   background: linear-gradient(180deg, var(--gold-bright), #d2a35b);
   font-weight: 700;
 }
@@ -233,7 +234,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .who-pop[hidden] { display: none; }
 .who-pop-title { font-family: var(--font-display); font-size: 1.15rem; }
 .who-pop-hint { margin-top: 4px; color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
-.who-form { display: flex; gap: 6px; margin: 10px 0 8px; }
+.who-form { display: flex; gap: 8px; margin: 12px 0 10px; }
 .who-form input {
   flex: 1;
   min-width: 0;
@@ -246,7 +247,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   font-size: 0.85rem;
 }
 .who-form .btn { padding: 9px 14px; font-size: 0.8rem; }
-.who-list { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
+.who-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow: auto; }
 .who-option {
   display: flex;
   align-items: center;
@@ -271,7 +272,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .screen {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 30px clamp(14px, 3vw, 26px) 56px;
+  padding: 34px clamp(14px, 3vw, 26px) 64px;
 }
 
 /* Only a fresh screen fades in. Repainting a screen in place must not replay
@@ -398,7 +399,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 
 .lede { max-width: 47ch; color: #cfc0d1; font-size: 1.02rem; }
 
-.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 22px 0 12px; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 28px 0 18px; }
 .hero-balance { font-size: 0.9rem; color: var(--muted); }
 .hero-balance strong { color: var(--gold); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 
@@ -448,11 +449,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .hero-chips .chip { width: 34px; height: 34px; margin-left: -10px; box-shadow: inset 0 0 0 5px rgba(20, 12, 20, 0.4), 0 4px 10px rgba(0, 0, 0, 0.45); }
 .hero-chips .chip:first-child { margin-left: 0; }
 
-.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 24px; }
 .section-head h2 { font-size: 1.6rem; }
 .section-head p { color: var(--muted); font-size: 0.88rem; }
 
-.game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .game-card {
   display: flex;
   flex-direction: column;
@@ -488,7 +489,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .game-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .stat { font-size: 0.7rem; color: var(--muted); max-width: 60%; }
 
-.rules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.rules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
 .rules li { position: relative; padding-left: 16px; color: #c6b6c9; font-size: 0.84rem; line-height: 1.45; }
 .rules li::before { content: '♠'; position: absolute; left: 0; top: 0; color: var(--gold); font-size: 0.72rem; }
@@ -843,7 +844,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   color: var(--green);
   font-size: 0.82rem;
 }
-.cage-body { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.cage-body { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; }
 .cage-card {
   padding: 16px;
   border: 1px solid rgba(231, 195, 116, 0.16);
@@ -924,7 +925,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .chat-msg.is-me strong { color: var(--gold); }
 .chat-msg.is-me span { color: var(--gold-bright); }
 .chat-empty { margin: 4px 0; color: var(--muted); font-size: 0.76rem; line-height: 1.4; }
-.chat-form { display: flex; gap: 8px; }
+.chat-form { display: flex; gap: 12px; }
 .chat-form input {
   flex: 1;
   min-width: 0;
@@ -965,7 +966,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 
 .broke-screen { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 26px 22px; }
 .broke-screen h2 { font-size: clamp(1.3rem, 3vw, 1.7rem); }
-.broke-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.broke-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 
 /* --------------------------------------------------------------- avatars */
 
@@ -1120,10 +1121,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .action-zone {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
   flex-wrap: wrap;
-  margin-top: 16px;
-  padding: 16px 20px;
+  margin-top: 22px;
+  padding: 18px 20px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: linear-gradient(170deg, rgba(45, 29, 46, 0.78), rgba(21, 13, 22, 0.9));
@@ -1134,26 +1135,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .bet-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; }
 .bet-controls .raise-slider { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 240px; }
 input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); height: 4px; cursor: pointer; }
-.presets { display: flex; gap: 4px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .presets button {
-  padding: 5px 9px;
-  border: 1px solid rgba(231, 195, 116, 0.24);
+  padding: 7px 12px;
+  border: 1px solid rgba(231, 195, 116, 0.26);
   border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.68rem;
+  background: rgba(0, 0, 0, 0.26);
+  color: #cbbccd;
+  font-size: 0.7rem;
   cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
-.presets button:hover { color: var(--gold-bright); border-color: rgba(231, 195, 116, 0.5); }
-.raise-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.presets button:hover { color: var(--gold-bright); border-color: rgba(231, 195, 116, 0.5); background: rgba(231, 195, 116, 0.12); }
+.raise-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .raise-chip {
-  padding: 5px 9px;
+  padding: 7px 12px;
   border: 1px solid rgba(231, 195, 116, 0.42);
   border-radius: 999px;
   background: rgba(231, 195, 116, 0.1);
   color: var(--gold);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1265,13 +1267,13 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .bj-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; width: 100%; }
 .book { display: flex; flex-direction: column; gap: 2px; padding-right: 18px; border-right: 1px solid rgba(255, 255, 255, 0.1); min-width: 150px; }
 .book strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 1.1rem; }
-.action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
 .action-buttons .btn { min-width: 84px; }
 
 .bet-bar { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; width: 100%; }
 .bet-read { display: flex; flex-direction: column; gap: 1px; min-width: 120px; }
 .bet-read strong { font-family: var(--font-display); font-size: 1.6rem; color: var(--gold-bright); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.chip-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
 .chip-btn {
   --denom: #4b3450;
   width: 56px;
@@ -1300,7 +1302,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .chip-btn.v500 { --denom: #6b4a86; }
 .chip-btn:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.14); }
 .chip-btn:disabled { opacity: 0.32; filter: grayscale(0.4); cursor: not-allowed; }
-.bet-actions { display: flex; gap: 8px; margin-left: auto; }
+.bet-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
 
 .insurance-panel {
   display: flex;
@@ -1313,7 +1315,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 }
 .insurance-panel p { font-size: 0.88rem; color: #d3c4d4; }
 .insurance-panel strong { color: var(--gold-bright); }
-.insurance-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.insurance-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------- draw poker */
 
@@ -1368,11 +1370,11 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
     margin-left: 0;
   }
-  .nav button { padding: 10px 4px; font-size: 0.84rem; }
+  .nav button { padding: 10px 6px; font-size: 0.82rem; }
   .wallet { padding: 7px 8px 7px 12px; }
   #wallet-value { font-size: 1.05rem; }
   .brand { flex: 1; min-width: 0; }
@@ -1389,8 +1391,8 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .game-head { align-items: flex-start; }
   .game-head h1 { font-size: 1.9rem; }
   .rule-chips { display: none; }
-  .action-zone { gap: 14px; padding: 14px; }
-  .bet-controls { gap: 6px; }
+  .action-zone { gap: 16px; padding: 16px; }
+  .bet-controls { gap: 12px; }
   .bet-controls .btn { flex: 1; min-width: 0; padding: 10px 12px; }
   .bet-controls .raise-slider { flex: 1 0 100%; width: 100%; min-width: 0; }
   .bet-controls .raise-slider input[type='range'] { flex: 1 1 90px; min-width: 0; }
@@ -1398,8 +1400,22 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .bet-controls .raise-btn { flex: 1 1 auto; min-width: 0; padding: 10px 10px; font-size: 0.82rem; }
   .bet-actions { margin-left: 0; width: 100%; }
   .bet-actions .btn { flex: 1; }
-  .bet-bar { gap: 14px; }
-  .chip-buttons { gap: 7px; }
+  .bet-bar { gap: 18px; }
+  .chip-buttons { gap: 12px; }
+  .action-buttons { gap: 12px; }
+  .bet-actions { gap: 12px; }
+  .bet-chips { gap: 12px; }
+  .friend-actions { gap: 10px; }
+  .online-actions, .account-actions, .page-actions, .broke-actions { gap: 12px; }
+  .insurance-actions { gap: 12px; }
+  .bet-controls .raise-slider { gap: 12px; }
+  .presets, .raise-chips { gap: 9px; }
+  .presets button, .raise-chip { padding: 8px 13px; font-size: 0.72rem; }
+  .chat-form { gap: 10px; }
+  .cage-body { gap: 18px; }
+  .online-screen { gap: 26px; }
+  .online-games, .game-grid, .rules-grid { gap: 18px; }
+  .section-head { margin-top: 26px; }
   .chip-btn { width: 54px; height: 54px; }
   .chip-stack { --chip-size: 28px; --chip-step: 9px; --chip-font: 9px; }
   .chip-stack.sm { --chip-size: 25px; --chip-step: 8px; --chip-font: 8px; }
@@ -1409,14 +1425,14 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .chip-counter { padding: 6px 10px; font-size: 0.9rem; }
   .chips .chip { width: 20px; height: 20px; }
   .cage { padding-top: 20px; }
-  .cage-card { padding: 14px; }
+  .cage-card { padding: 16px; }
   .streak-day { min-height: 58px; }
   .result-banner { padding: 16px; }
   .result-row { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.4fr) auto; gap: 8px; font-size: 0.76rem; }
   .seat { width: auto; }
   .seat.pos-you { width: min(280px, 96%); }
   .bubble { display: none; }
-  .bj-actions { gap: 12px; }
+  .bj-actions { gap: 16px; }
   .book { border-right: 0; padding-right: 0; width: 100%; }
   .action-buttons { width: 100%; }
   .action-buttons .btn { flex: 1; }
@@ -1467,6 +1483,8 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .wallet { padding: 8px 8px 8px 12px; }
   .wallet-plus { width: 22px; height: 22px; }
   .chip-btn { width: 52px; height: 52px; }
+  .chip-buttons { gap: 14px; }
+  .nav button { padding: 9px 5px; font-size: 0.76rem; }
   .cage { width: 100%; }
   .cage-head h2 { font-size: 1.3rem; }
   .cage-balance strong { font-size: 1.5rem; }
@@ -1550,7 +1568,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .page-head h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
 .page-sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
-.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.page-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 .pill {
   display: inline-flex;
@@ -1618,13 +1636,23 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   line-height: 1.4;
 }
 .account-switch { color: var(--muted); font-size: 0.84rem; }
-.account-switch button { background: none; border: 0; color: var(--gold); font-size: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
-.account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; }
+.account-switch button {
+  padding: 3px 11px;
+  border: 1px solid rgba(231, 195, 116, 0.32);
+  border-radius: 999px;
+  background: rgba(231, 195, 116, 0.09);
+  color: var(--gold);
+  font-size: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.account-switch button:hover { background: rgba(231, 195, 116, 0.18); border-color: rgba(231, 195, 116, 0.55); }
+.account-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 14px; }
 
 /* friends + online */
 
 .friends-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.friend-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 6px; }
+.friend-rows { display: flex; flex-direction: column; gap: 12px; margin-bottom: 10px; }
 .friend-row {
   display: flex;
   align-items: center;
@@ -1638,14 +1666,14 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .friend-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .friend-who strong { font-size: 0.92rem; display: flex; align-items: center; gap: 7px; }
 .friend-who em { font-style: normal; font-size: 0.74rem; color: var(--muted); }
-.friend-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.friend-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .friend-empty, .friend-pending { color: var(--muted); font-size: 0.84rem; padding: 6px 2px; }
 .online-dot, .offline-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .online-dot { background: var(--green); box-shadow: 0 0 8px rgba(111, 214, 164, 0.7); }
 .offline-dot { background: #5c4d5e; }
-.inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.inline-form { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
 .inline-form input { flex: 1; min-width: 150px; }
-.online-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.online-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
 .code-badge { letter-spacing: 0.18em; color: var(--gold-bright); font-family: var(--font-ui); }
 
 /* live table */
@@ -1679,7 +1707,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .room-side { display: flex; flex-direction: column; gap: 14px; }
 .bet-line { font-size: 0.9rem; color: var(--muted); margin-bottom: 10px; }
 .bet-line strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 1.3rem; margin-left: 4px; }
-.bet-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.bet-chips { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .invite-list { display: flex; flex-direction: column; gap: 8px; }
 .invite-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.86rem; }
 .seat-cards .card { --cw: 48px; }
@@ -1688,9 +1716,9 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 
 /* roomier online screens */
 .room-screen, .online-screen { max-width: 1320px; }
-.online-screen { display: flex; flex-direction: column; gap: 22px; }
+.online-screen { display: flex; flex-direction: column; gap: 30px; }
 .online-screen .page-head { margin-bottom: 2px; }
-.online-games { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.online-games { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
 .game-card {
   display: flex;
   flex-direction: column;
@@ -1719,7 +1747,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .how-panel { padding: 26px; }
 
 /* poker felt */
-.poker-felt { gap: 20px; padding: 26px; }
+.poker-felt { gap: 24px; padding: 26px; }
 .poker-seats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
 .poker-seats.is-multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .poker-me { display: flex; justify-content: center; }
@@ -1765,10 +1793,10 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 }
 .pill.ai { border-color: rgba(111, 214, 164, 0.4); color: var(--green); background: rgba(111, 214, 164, 0.12); }
 
-.room-grid { gap: 24px; }
-.room-side { gap: 18px; }
+.room-grid { gap: 28px; }
+.room-side { gap: 22px; }
 .room-side .panel { padding: 24px; }
-.online-felt { padding: 26px; gap: 20px; }
+.online-felt { padding: 26px; gap: 24px; }
 .poker-me .seat-foot { justify-content: flex-start; }
 
 @media (max-width: 1020px) {
