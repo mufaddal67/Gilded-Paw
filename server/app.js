@@ -217,6 +217,11 @@ export function createApp({ db }) {
     return json(200, { user: { id: user.id, login: user.login, chips: row.chips } })
   }
 
+  async function myChips(request) {
+    const user = await requireUser(request)
+    return json(200, { user: { id: user.id, login: user.login, chips: user.chips } })
+  }
+
   async function me(request) {
     const user = await requireUser(request)
     await pruneTables()
@@ -792,6 +797,7 @@ export function createApp({ db }) {
     if (method === 'POST' && path === '/api/auth/login') return login(request, await readBody(request))
     if (method === 'POST' && path === '/api/auth/logout') return logout(request)
     if (method === 'GET' && path === '/api/me') return me(request)
+    if (method === 'GET' && path === '/api/me/chips') return myChips(request)
     if (method === 'POST' && path === '/api/me/chips') return setChips(request, await readBody(request))
     if (method === 'POST' && path === '/api/me/grant') return grantChips(request, await readBody(request))
     if (method === 'POST' && path === '/api/friends/request') return addFriend(request, await readBody(request))

@@ -9,6 +9,13 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online play is snappier: the house now moves after 400 ms instead of 900,
+  the table polls every 1.2 s instead of 1.5, and every action schedules a
+  quick follow-up poll 600 ms later so a bot's reply lands without waiting
+  out the tick; per-action chip reads also hit a lightweight `/api/me/chips`
+  instead of the full account endpoint (`server/holdem.js`, `src/ui/table.js`,
+  `server/app.js`, `src/lib/session.js`).
+
 - The chip cage now has an admin grant for the `mufaddal` account: pick any
   amount and add it straight to the stack, server-enforced so no other account
   can use it (`server/app.js`, `src/ui/cage.js`).

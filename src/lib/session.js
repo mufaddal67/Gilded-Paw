@@ -95,7 +95,7 @@ export const session = {
   async touchChips() {
     if (!this.user) return
     try {
-      const data = await api('/api/me')
+      const data = await api('/api/me/chips')
       this.user = data.user
       this.invites = data.invites ?? this.invites
       this.emit()

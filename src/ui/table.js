@@ -355,6 +355,8 @@ export function mountTable(root, ctx) {
     } finally {
       busy = false
       paint()
+      // Catch the house's reply without waiting out the whole tick.
+      setTimeout(() => { if (!stop && !busy) load() }, 600)
     }
   }
 
@@ -394,7 +396,7 @@ export function mountTable(root, ctx) {
   // other until a click waited behind the whole pile. Now the next poll is
   // only scheduled once this one has answered, and an action in flight wins.
   let timer = 0
-  function schedulePoll(delay = 1500) {
+  function schedulePoll(delay = 1200) {
     if (stop) return
     clearTimeout(timer)
     timer = setTimeout(async () => {

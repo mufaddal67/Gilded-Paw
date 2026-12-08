@@ -13,7 +13,7 @@ export const MAX_SEATS = 5
 export const SMALL_BLIND = 10
 export const BIG_BLIND = 20
 export const TIMEOUT_MS = 45_000
-export const BOT_DELAY_MS = 900
+export const BOT_DELAY_MS = 400
 
 /** The house players. They buy in fresh each hand; their chips are not real. */
 export const BOTS = [
