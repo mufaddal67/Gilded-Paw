@@ -13,6 +13,7 @@ import { mountAccount } from './ui/account.js'
 import { mountFriends } from './ui/friends.js'
 import { mountOnline } from './ui/online.js'
 import { mountTable } from './ui/table.js'
+import { exitFullscreen, installFullscreen } from './ui/fullscreen.js'
 import { loadAdsense } from './lib/adsense.js'
 
 const app = document.querySelector('#app')
@@ -236,6 +237,8 @@ async function navigate(next) {
   }
   cage.close()
   closeWho()
+  // A table's theatre mode belongs to that table, not to the next screen.
+  exitFullscreen()
   if (cleanup) cleanup()
   view.innerHTML = ''
   route = next
@@ -345,6 +348,7 @@ window.addEventListener('beforeunload', () => {
     }
   }
 })
+installFullscreen()
 registerServiceWorker()
 
 // AdSense is a single tag for the whole site; ad units fill themselves in when

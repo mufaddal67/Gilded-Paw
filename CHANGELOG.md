@@ -9,6 +9,24 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Every table has a full-screen mode. A **Full screen** button beside *Leave
+  table* hides the header and footer, hands the felt the whole viewport and
+  docks the action bar at the bottom, on phones as well as desktops; it asks the
+  browser for real fullscreen where that exists and falls back to the layout
+  alone where it does not (iOS Safari). The state lives on `<body>` so it
+  survives the screens' constant repaints, and leaving a table turns it off
+  (`src/ui/fullscreen.js`, `src/main.js`, `src/style.css`).
+
+- The online table's chat folds into a translucent corner bubble in full screen:
+  it sits at full ink only when tapped or when a message lands, shows an unread
+  count and the newest line while folded, and expands over the felt when opened
+  (`src/ui/table.js`, `src/style.css`).
+
+- The admin grant in the chip cage is rebuilt as a proper house card: a floating
+  keeper badge, `@`-prefixed player and amount fields, 1k–100k presets, a live
+  receipt line naming the target, and a gold send button that says how much it
+  will pay (`src/ui/cage.js`, `src/style.css`).
+
 - The online five-card draw no longer freezes one player out of the draw. The
   table's repaint key left out `poker.phase` and `poker.seats`, so when one
   player drew (or the betting round turned into the draw) the other player's

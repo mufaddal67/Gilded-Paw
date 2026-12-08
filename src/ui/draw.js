@@ -9,6 +9,7 @@ import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
 import { playDeals } from './sfx.js'
 import { celebrateWin } from './celebrate.js'
+import { fullscreenButtonHTML } from './fullscreen.js'
 import { brokePanelHTML, wireBroke } from './broke.js'
 
 export function mountDraw(root, ctx) {
@@ -150,6 +151,7 @@ export function mountDraw(root, ctx) {
         </div>
         <div class="game-head-side">
           <span class="chip-counter">${chipsHTML(game.you.stack)}</span>
+          ${fullscreenButtonHTML()}
           <button class="btn ghost" id="leave">Leave table</button>
         </div>
       </header>

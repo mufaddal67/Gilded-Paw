@@ -97,20 +97,63 @@ export function createCage({ wallet, onChange = () => {} }) {
   }
 
   function adminCard() {
-    return `<article class="cage-card">
-      <div class="cage-card-head">
-        <div>
-          <h3>Admin grant</h3>
-          <p>House money, server-enforced to the house cat's keeper. Leave the name empty to top up your own stack, or type a player's username to pay them straight into their account.</p>
+    const presets = [1000, 5000, 25000, 100000]
+    return `<article class="cage-card admin-card">
+      <div class="admin-head">
+        <span class="admin-bubble" aria-hidden="true">♛</span>
+        <div class="admin-head-copy">
+          <div class="admin-title">
+            <h3>House grant</h3>
+            <span class="tag gold">keeper</span>
+          </div>
+          <p>Pay a player straight from the house. Leave the name blank to top up your own stack.</p>
         </div>
-        <span class="tag gold">admin</span>
       </div>
-      <div class="admin-grant">
-        <input type="text" maxlength="18" placeholder="Player username (blank = you)" data-admin-login autocomplete="off" />
-        <input type="number" min="1" step="1" placeholder="Amount" data-admin-amount />
-        <button class="btn gold cage-wide" data-admin-grant>Give chips</button>
+      <div class="admin-fields">
+        <label class="admin-field">
+          <span class="admin-field-label">Player</span>
+          <span class="admin-input">
+            <span class="admin-at" aria-hidden="true">@</span>
+            <input type="text" maxlength="18" placeholder="you" data-admin-login autocomplete="off" spellcheck="false" />
+          </span>
+        </label>
+        <label class="admin-field">
+          <span class="admin-field-label">Chips</span>
+          <span class="admin-input">
+            <input type="number" min="1" step="1" inputmode="numeric" placeholder="0" data-admin-amount />
+          </span>
+        </label>
       </div>
+      <div class="admin-presets">
+        ${presets.map((amount) => `<button type="button" class="admin-chip" data-grant-preset="${amount}">${fmt(amount)}</button>`).join('')}
+      </div>
+      <button class="btn gold cage-wide admin-send" data-admin-grant>
+        <span data-grant-label>Give chips</span>
+      </button>
+      <p class="admin-hint" data-admin-hint></p>
     </article>`
+  }
+
+  const adminLogin = () => String(host.querySelector('[data-admin-login]')?.value ?? '').trim().replace(/^@+/, '')
+  const adminAmount = () => Math.max(0, Math.round(Number(host.querySelector('[data-admin-amount]')?.value) || 0))
+
+  /** Live receipt: who is being paid, how much, and which preset is lit. */
+  function updateAdminPreview() {
+    const login = adminLogin()
+    const amount = adminAmount()
+    const label = host.querySelector('[data-grant-label]')
+    const hint = host.querySelector('[data-admin-hint]')
+    if (label) label.textContent = amount > 0 ? `Give ${fmt(amount)} chips` : 'Give chips'
+    if (hint) {
+      hint.innerHTML = amount <= 0
+        ? 'Enter an amount, or tap a preset.'
+        : login
+          ? `Paying <strong>${fmt(amount)}</strong> chips to <strong>@${esc(login)}</strong> from the house.`
+          : `Paying <strong>${fmt(amount)}</strong> chips into your own stack.`
+    }
+    host.querySelectorAll('[data-grant-preset]').forEach((button) => {
+      button.classList.toggle('is-set', Number(button.dataset.grantPreset) === amount)
+    })
   }
 
   function render() {
@@ -150,6 +193,16 @@ export function createCage({ wallet, onChange = () => {} }) {
     host.querySelector('[data-ad]')?.addEventListener('click', watchAd)
     host.querySelector('[data-house]')?.addEventListener('click', houseTick)
     host.querySelector('[data-admin-grant]')?.addEventListener('click', adminGrant)
+    host.querySelector('[data-admin-login]')?.addEventListener('input', updateAdminPreview)
+    host.querySelector('[data-admin-amount]')?.addEventListener('input', updateAdminPreview)
+    host.querySelectorAll('[data-grant-preset]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const input = host.querySelector('[data-admin-amount]')
+        if (input) input.value = button.dataset.grantPreset
+        updateAdminPreview()
+      })
+    })
+    updateAdminPreview()
     wireAdSlots(host)
   }
 
@@ -203,9 +256,8 @@ export function createCage({ wallet, onChange = () => {} }) {
 
   async function adminGrant() {
     if (busy) return
-    const login = String(host.querySelector('[data-admin-login]')?.value ?? '').trim()
-    const rawAmount = Number(host.querySelector('[data-admin-amount]')?.value)
-    const amount = Math.max(0, Math.round(rawAmount || 0))
+    const login = adminLogin()
+    const amount = adminAmount()
     if (amount <= 0) {
       flash = 'Pick an amount first.'
       render()

@@ -7,6 +7,7 @@ import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
 import { playDeals } from './sfx.js'
 import { celebrateWin } from './celebrate.js'
+import { fullscreenButtonHTML } from './fullscreen.js'
 
 const CHIPS = [5, 25, 100, 500]
 
@@ -236,6 +237,7 @@ export function mountBlackjack(root, ctx) {
         <div class="game-head-side">
           <span class="rule-chips"><b>3:2</b> naturals <b>2:1</b> insurance <b>DAS</b> allowed</span>
           <span class="chip-counter">${chipsHTML(ctx.wallet.balance)}</span>
+          ${fullscreenButtonHTML()}
           <button class="btn ghost" id="leave">Leave table</button>
         </div>
       </header>

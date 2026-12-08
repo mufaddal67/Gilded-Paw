@@ -104,6 +104,16 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   players seated at that table can read or post; messages are plain text, capped
   at 240 characters, one at a time, and they disappear with the table.
 
+## Full screen
+
+Every table has a **Full screen** button next to *Leave table*. The header and
+footer step aside, the felt fills the window on both phone and desktop, and the
+betting controls dock along the bottom so you choose your action from the table
+itself. On the online tables the chat moves to the top-right corner as a
+see-through bubble: tap it to open, or leave it folded and it comes to full ink
+with an unread count when someone talks. Press the button again (or leave the
+table) to come back to the room.
+
 When you sign in, the browser stack and your online chips are the same pool:
 1,000 to start, stored on the server, shared by the bot tables and the online
 room. The chip cage tops up that shared stack.

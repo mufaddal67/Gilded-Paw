@@ -4,6 +4,7 @@ import { cardHTML, esc, fmt } from './dom.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
+import { fullscreenButtonHTML } from './fullscreen.js'
 
 const RESULT_LABEL = {
   win: 'Wins',
@@ -29,6 +30,12 @@ export function mountTable(root, ctx) {
   let stop = false
   let celebratedRound = 0
   let chatDraft = ''
+  // The chat folds to a translucent corner bubble in theatre mode; it opens on
+  // a tap or when a message lands, and stays out of the felt's way otherwise.
+  let chatOpen = false
+  let chatNews = false
+  let chatUnread = 0
+  let chatSeen = null
   const seenCards = new Set()
   const poker = createPokerView()
 
@@ -168,20 +175,48 @@ export function mountTable(root, ctx) {
   function chatPanel() {
     const myLogin = me()?.login ?? ''
     const messages = view.chat ?? []
+    const latest = messages[messages.length - 1]
     const rows = messages.length
       ? messages.map((message) => `<p class="chat-msg${message.login === myLogin ? ' is-me' : ''}">
           <strong>${esc(message.login)}</strong><span>${esc(message.body)}</span>
         </p>`).join('')
       : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this.</p>'
-    return `<article class="panel chat-panel">
-      <h2>Table chat</h2>
-      <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>
-      <form class="chat-form" data-chat-form>
-        <input type="text" name="message" maxlength="${CHAT_MAX}" value="${esc(chatDraft)}"
-          placeholder="Say something…" autocomplete="off" aria-label="Message the table" />
-        <button class="btn gold" type="submit">Send</button>
-      </form>
+    return `<article class="panel chat-panel ${chatOpen ? 'is-open' : ''} ${chatNews ? 'has-news' : ''}" data-chat-panel>
+      <button class="chat-toggle" type="button" data-chat-toggle aria-expanded="${chatOpen}">
+        <span class="chat-toggle-text">Table chat</span>
+        ${chatUnread ? `<span class="chat-unread" aria-label="${chatUnread} unread">${chatUnread}</span>` : ''}
+        <span class="chat-caret" aria-hidden="true">▾</span>
+      </button>
+      ${latest ? `<p class="chat-peek">${esc(latest.login)}: ${esc(latest.body)}</p>` : ''}
+      <div class="chat-body">
+        <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>
+        <form class="chat-form" data-chat-form>
+          <input type="text" name="message" maxlength="${CHAT_MAX}" value="${esc(chatDraft)}"
+            placeholder="Say something…" autocomplete="off" aria-label="Message the table" />
+          <button class="btn gold" type="submit">Send</button>
+        </form>
+      </div>
     </article>`
+  }
+
+  /** In theatre mode the chat is a corner bubble: fold it or unfold it in place. */
+  function toggleChat(force) {
+    chatOpen = force ?? !chatOpen
+    if (chatOpen) {
+      chatNews = false
+      chatUnread = 0
+      chatSeen = view?.chat?.at(-1)?.id ?? chatSeen
+    }
+    const panel = root.querySelector('[data-chat-panel]')
+    if (!panel) return
+    panel.classList.toggle('is-open', chatOpen)
+    if (chatOpen) panel.classList.remove('has-news')
+    panel.querySelector('.chat-unread')?.remove()
+    panel.querySelector('[data-chat-toggle]')?.setAttribute('aria-expanded', String(chatOpen))
+    if (!chatOpen) return
+    const log = panel.querySelector('[data-chat-log]')
+    if (log) log.scrollTop = log.scrollHeight
+    panel.querySelector('[data-chat-form] input')?.focus()
   }
 
   /** Where the caret sits if the player is typing in chat, else null. */
@@ -256,6 +291,17 @@ export function mountTable(root, ctx) {
     const chatAtBottom = !oldLog || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 48
     const chatFocus = chatFocusState()
 
+    // A message that arrived while the bubble was folded raises it to full ink
+    // and leaves a count, so a busy felt never hides the table talking.
+    const latestChat = view.chat?.at(-1)
+    if (latestChat?.id && latestChat.id !== chatSeen) {
+      if (chatSeen !== null && !chatOpen) {
+        chatNews = true
+        chatUnread += 1
+      }
+      chatSeen = latestChat.id
+    }
+
     const pokerView = isPoker()
     const heading = pokerView
       ? (view.poker.phase === 'showdown' ? 'Hand over' : view.poker.phase === 'draw' ? 'The draw' : 'Your move')
@@ -268,6 +314,7 @@ export function mountTable(root, ctx) {
           <h1>Table ${esc(view.code)}</h1>
         </div>
         <div class="room-head-actions">
+          ${fullscreenButtonHTML()}
           <button class="btn ghost" data-leave>Leave table</button>
         </div>
       </div>
@@ -275,17 +322,17 @@ export function mountTable(root, ctx) {
       <div class="room-grid">
         ${pokerView ? poker.felt(view) : blackjackFelt()}
         <aside class="room-side">
-          <article class="panel">
+          <article class="panel room-actions">
             <h2>${heading}</h2>
             ${pokerView ? poker.side(view, busy) : blackjackControls()}
           </article>
           ${chatPanel()}
-          <article class="panel">
+          <article class="panel room-invite">
             <h2>Invite a friend</h2>
             <p class="panel-lede">Table code <strong class="code-badge">${esc(view.code)}</strong></p>
             ${invitePanel()}
           </article>
-          <article class="panel">
+          <article class="panel room-rules">
             <h2>House rules</h2>
             ${rules()}
           </article>
@@ -301,6 +348,7 @@ export function mountTable(root, ctx) {
     wireChat(root, chatFocus)
 
     root.querySelector('[data-leave]').addEventListener('click', leave)
+    root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
     root.querySelectorAll('[data-invite]').forEach((button) => {
       button.addEventListener('click', () => send('/api/invites', { login: button.dataset.invite, tableId }))
     })

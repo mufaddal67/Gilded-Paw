@@ -32,10 +32,12 @@ src/lib/              rules, maths, storage, audio — no DOM in here
 
 src/ui/               one mountable screen per table, plus chrome
   lobby.js  blackjack.js  holdem.js  draw.js
-  cage.js             chip cage: daily calendar, AdSense units, house tick
+  cage.js             chip cage: daily calendar, AdSense units, house tick,
+                      admin house grant
   adslot.js           renders + fills one AdSense display unit
   broke.js            shared short-stack panel
   dom.js              cardHTML, chipsHTML, bet controls, esc/fmt
+  fullscreen.js       theatre mode: body class + native fullscreen button
   characters.js       the animal avatars
   celebrate.js        confetti + horn
   sfx.js              deal sounds, timed to each card's animation
@@ -74,6 +76,21 @@ an input has focus; `typingInside(root)` in `src/ui/dom.js` guards that.
 
 Screens rebuild `root.innerHTML` on each render and re-attach their own
 listeners; that is why cards can animate in fresh with `card.enter`.
+
+## Theatre mode
+
+`src/ui/fullscreen.js` owns full screen for a table. The button comes from
+`fullscreenButtonHTML()` and is wired once, from `main.js`, by a delegated
+click listener — a screen that repaints every second cannot hold the state
+itself. The state is `body.is-theater` plus a best-effort
+`requestFullscreen()` on `<html>`; the class alone gives the immersive table on
+browsers without the API. `navigate()` calls `exitFullscreen()`, so the shell
+comes back with the next screen.
+
+Under `body.is-theater`: `.topbar` and `.footer` hide, the felt takes the
+viewport, the action zone docks at the bottom, and the online table drops its
+invite and rules panels and pins the chat to the top-right corner as a
+translucent bubble — solid only while it is open or a message is waiting.
 
 ## Adding a table
 
