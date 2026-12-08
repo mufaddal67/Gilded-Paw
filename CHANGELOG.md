@@ -9,6 +9,15 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Five-card draw no longer skips a player's draw. The turn clock used to treat a
+  table whose `turnAt` was unset (or stale from an older save) as already
+  expired, so `autoAct` stood every pending player pat the moment the draw
+  opened and the hand jumped straight to the second betting round; the draw
+  phase now stamps its own clock and only times out after the full 45 s, and
+  the betting-round turn picker walks the seats in order instead of restarting
+  at seat 0 on every action, so a raise by the second player can no longer make
+  the first player's turn disappear (`server/draw.js`).
+
 - Online play is snappier: the house now moves after 400 ms instead of 900,
   the table polls every 1.2 s instead of 1.5, and every action schedules a
   quick follow-up poll 600 ms later so a bot's reply lands without waiting

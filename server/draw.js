@@ -214,11 +214,20 @@ function advance(state) {
     return showdown(state)
   }
 
-  const next = state.order.find((id) => {
+  // Walk the seats in turn order instead of scanning from the front of the
+  // array, so a raise by the second player cannot make the first player's turn
+  // get skipped (the old scan restarted at seat 0 every time).
+  const start = state.turn ? state.order.indexOf(state.turn) : -1
+  let next = null
+  for (let i = 1; i <= state.order.length; i++) {
+    const id = state.order[(start + i) % state.order.length]
     const seat = state.seats[id]
-    return seat && !seat.folded && !seat.allIn && (!seat.acted || seat.streetBet < state.currentBet)
-  })
-  state.turn = next ?? null
+    if (seat && !seat.folded && !seat.allIn && (!seat.acted || seat.streetBet < state.currentBet)) {
+      next = id
+      break
+    }
+  }
+  state.turn = next
   state.turnAt = Date.now()
   if (!state.turn) {
     if (state.street === 1) beginDraw(state)
@@ -238,7 +247,7 @@ function beginDraw(state) {
     seat.acted = false
   }
   state.draw = {
-    pending: state.order.filter((id) => !state.seats[id].folded),
+    pending: state.order.filter((id) => state.seats[id] && !state.seats[id].folded),
     done: {},
   }
   note(state, 'The draw. Pick the cards you want to trade.')
@@ -386,8 +395,10 @@ export function leave(state, id) {
 }
 
 export function autoAct(state) {
-  if (Date.now() - (state.turnAt ?? 0) < TIMEOUT_MS) return false
-  if (state.phase === 'draw' && state.draw.pending.length) {
+  if (state.phase === 'draw') {
+    if (!state.turnAt) state.turnAt = Date.now()
+    if (!state.draw.pending.length) return false
+    if (Date.now() - state.turnAt < TIMEOUT_MS) return false
     for (const id of state.draw.pending.slice()) {
       try {
         discard(state, id, [])
@@ -397,6 +408,7 @@ export function autoAct(state) {
     }
     return true
   }
+  if (Date.now() - (state.turnAt ?? 0) < TIMEOUT_MS) return false
   if (state.phase !== 'betting' || !state.turn) return false
   const legal = legalActions(state, state.turn)
   if (!legal) return false
