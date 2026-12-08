@@ -1957,23 +1957,18 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 
 /* ------------------------------------------------------------ chat bubble */
 
-.chat-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--cream);
+/* The heading is plain text: outside full screen the chat is never folded, so
+   there is nothing to press. Theatre mode adds the button over the title. */
+.chat-head { position: relative; display: flex; align-items: center; gap: 8px; }
+.chat-title {
+  flex: 1 1 auto;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 1.12rem;
+  font-size: 1.25rem;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  pointer-events: none;
+  color: var(--cream);
 }
-.chat-toggle-text { flex: 1; }
+.chat-toggle { display: none; }
 .chat-caret { display: none; color: var(--muted); font-size: 0.8rem; transition: transform 0.18s ease; }
 .chat-unread {
   display: grid;
@@ -2004,7 +1999,9 @@ body.is-theater #view { display: flex; flex-direction: column; min-height: 100dv
 body.is-theater .screen {
   width: 100%;
   max-width: none;
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   padding: 6px clamp(8px, 1.5vw, 18px) calc(10px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -2017,15 +2014,17 @@ body.is-theater .game-head .rule-chips { display: none; }
 body.is-theater .game-head h1 { font-size: 1.05rem; }
 body.is-theater .felt { flex: 1 1 auto; min-height: 0; overflow: auto; }
 body.is-theater .holdem-felt { height: auto; min-height: min(430px, 58dvh); }
-body.is-theater .action-zone { margin-top: 0; padding: 12px 14px; border-radius: 16px; }
-body.is-theater .table-log { margin-top: 0; }
-body.is-theater .result-banner { margin-top: 0; }
+/* The controls never shrink and never leave the viewport; the felt takes the
+   space that is left and scrolls inside its own box. */
+body.is-theater .action-zone { flex: 0 0 auto; margin-top: 0; padding: 12px 14px; border-radius: 16px; }
+body.is-theater .table-log { flex: 0 1 auto; min-height: 0; max-height: 20dvh; overflow: auto; margin-top: 0; }
+body.is-theater .result-banner { flex: 0 0 auto; margin-top: 0; }
 
 body.is-theater .room-screen { height: 100dvh; min-height: 0; }
 body.is-theater .room-head { margin-bottom: 0; align-items: center; gap: 10px; }
 body.is-theater .room-head h1 { display: none; }
 body.is-theater .room-head .kicker { font-size: 0.55rem; }
-body.is-theater .room-grid { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
+body.is-theater .room-grid { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; gap: 8px; }
 body.is-theater .room-side { display: contents; }
 body.is-theater .room-invite,
 body.is-theater .room-rules { display: none; }
@@ -2069,7 +2068,19 @@ body.is-theater .chat-panel.is-open {
   background: rgba(16, 10, 17, 0.94);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
 }
-body.is-theater .chat-toggle { pointer-events: auto; font-size: 0.92rem; }
+body.is-theater .chat-head { padding-right: 14px; }
+body.is-theater .chat-title { font-size: 0.92rem; }
+body.is-theater .chat-toggle {
+  display: block;
+  position: absolute;
+  inset: -4px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+}
+body.is-theater .chat-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 body.is-theater .chat-caret { display: block; }
 body.is-theater .chat-panel.is-open .chat-caret { transform: rotate(180deg); }
 body.is-theater .chat-panel .chat-log { max-height: 34dvh; }
@@ -2106,4 +2117,117 @@ body.is-theater .fs-btn {
   .fs-btn { padding: 9px 12px; }
   body.is-theater .chat-panel { width: min(66vw, 260px); }
   body.is-theater .room-actions { max-height: 52dvh; padding: 8px 10px; }
+}
+
+/* A phone held sideways has about 390 px of height. The felt gives way, never
+   the bet controls: the actions keep their slice at the bottom and the felt
+   scrolls inside its own box, so no control lands below the screen. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.is-theater .screen {
+    gap: 6px;
+    padding: 4px calc(clamp(8px, 1.5vw, 16px) + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom))
+      calc(clamp(8px, 1.5vw, 16px) + env(safe-area-inset-left));
+  }
+  body.is-theater .game-head h1 { font-size: 0.95rem; }
+  body.is-theater .room-head .kicker { font-size: 0.55rem; }
+  body.is-theater .online-felt { padding: 10px 12px; gap: 10px; }
+  body.is-theater .poker-felt { padding: 12px; gap: 10px; }
+  body.is-theater .holdem-felt { height: auto; min-height: 0; }
+  /* Your seat and the pot come first: the felt has to scroll on a short screen,
+     and the hands you need to see should not be the ones below the fold. */
+  body.is-theater .online-felt { gap: 8px; }
+  body.is-theater .poker-me { order: -2; }
+  body.is-theater .poker-me .poker-seat { width: 100%; }
+  body.is-theater .poker-board { order: -1; padding: 10px 12px; gap: 6px; }
+  body.is-theater .poker-seats,
+  body.is-theater .poker-seats.is-multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
+  body.is-theater .online-seat { padding: 8px 10px; }
+  body.is-theater .board-cards .card { --cw: 38px; }
+  /* Hold'em seats side by side around the board. The stacked phone layout is
+     three rows tall, so on a short screen its bottom seat fell off the felt. */
+  body.is-theater .holdem-felt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'left board you right';
+    align-items: start;
+    gap: 8px;
+    padding: 8px;
+  }
+  body.is-theater .holdem-felt .seat {
+    position: static;
+    width: auto;
+    min-width: 0;
+    transform: none;
+    padding: 6px 8px;
+  }
+  body.is-theater .holdem-felt .seat.pos-left { grid-area: left; }
+  body.is-theater .holdem-felt .seat.pos-you { grid-area: you; width: auto; }
+  body.is-theater .holdem-felt .seat.pos-right { grid-area: right; }
+  body.is-theater .holdem-felt .seat .avatar-wrap { width: 30px; height: 30px; }
+  body.is-theater .holdem-felt .seat .card { --cw: 34px; }
+  body.is-theater .holdem-felt .seat-cards { margin-top: 5px; }
+  body.is-theater .holdem-felt .seat-foot { margin-top: 4px; min-height: 0; }
+  body.is-theater .holdem-felt .bubble { display: none; }
+  body.is-theater .holdem-felt .board-zone {
+    position: static;
+    grid-area: board;
+    width: 100%;
+    align-self: center;
+    transform: none;
+    gap: 4px;
+  }
+  body.is-theater .holdem-felt .board { gap: 5px; }
+  body.is-theater .holdem-felt .board .card { --cw: 32px; }
+  body.is-theater .holdem-felt .board-slot { width: 32px; height: 46px; }
+  body.is-theater .holdem-felt .pot-chips { display: none; }
+  body.is-theater .room-actions { flex: 0 0 auto; margin-top: 0; max-height: 60dvh; }
+  body.is-theater .room-actions h2 { font-size: 0.88rem; margin-bottom: 4px; }
+  body.is-theater .action-zone { gap: 10px; padding: 8px 12px; max-height: 56dvh; overflow: auto; }
+  /* A short felt scrolls only as a last resort: tighter rows and smaller cards
+     fit the dealer and your hand into the height that is left. */
+  /* Dealer and player sit side by side. Stacked, the two rows were taller than
+     the felt that is left once the bet controls take their slice. */
+  body.is-theater .bj-felt {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'dealer player' 'divider divider';
+    align-content: center;
+    gap: 6px 18px;
+    min-height: 0;
+    padding: 6px 14px;
+  }
+  body.is-theater .bj-felt .dealer-zone { grid-area: dealer; }
+  body.is-theater .bj-felt .player-zone { grid-area: player; }
+  body.is-theater .bj-felt .bj-divider { grid-area: divider; }
+  body.is-theater .bj-felt .card { --cw: 36px; }
+  body.is-theater .bj-felt .dealer-zone,
+  body.is-theater .bj-felt .player-zone { gap: 6px; }
+  body.is-theater .bj-felt .avatar-wrap { width: 34px; height: 34px; }
+  /* Draw: the fox on the left, your five cards on the right, the pot under
+     both. Stacked, your hand sat below the fold in a short felt. */
+  body.is-theater .draw-felt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: 'opponent you' 'ocards you' 'center center';
+    align-content: center;
+    gap: 4px 14px;
+    padding: 6px 14px;
+  }
+  body.is-theater .draw-felt .opponent-row { grid-area: opponent; justify-content: flex-start; }
+  body.is-theater .draw-felt .opponent-cards { grid-area: ocards; }
+  body.is-theater .draw-felt .your-row { grid-area: you; gap: 4px; }
+  body.is-theater .draw-felt .draw-center { grid-area: center; gap: 0; padding: 0; }
+  body.is-theater .draw-felt .pot-chips { display: none; }
+  body.is-theater .draw-felt .pot-amount { font-size: 1.05rem; }
+  body.is-theater .draw-felt .draw-message { font-size: 0.8rem; line-height: 1.3; }
+  body.is-theater .draw-felt .card { --cw: 36px; }
+  body.is-theater .draw-felt .avatar-wrap { width: 30px; height: 30px; }
+  body.is-theater .bj-felt .shoe-info { display: none; }
+  body.is-theater .chat-panel {
+    top: calc(40px + env(safe-area-inset-top));
+    width: min(260px, 42vw);
+    max-height: 72dvh;
+  }
+  body.is-theater .chat-panel .chat-log { max-height: 40dvh; }
 }

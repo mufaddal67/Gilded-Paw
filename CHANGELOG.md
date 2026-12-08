@@ -9,6 +9,22 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Full screen now works with the phone held sideways. Under `560px` of height the
+  screen is exactly one viewport tall, the bet controls keep their own slice at
+  the bottom and the felt scrolls inside what is left, so nothing lands below
+  the screen any more; the old layout let the felt grow and pushed the action
+  bar, and the bottom of the table, out of view. In that same short window the
+  Hold'em felt lays its three seats in one row around the board (the stacked
+  phone layout is three rows tall and lost its bottom seat), blackjack pairs the
+  dealer with your hand, draw puts your five cards beside the fox, and the
+  online felt shows your own seat and the pot before the other chairs
+  (`src/style.css`).
+
+- "Table chat" is a plain heading again outside full screen. The title is a real
+  `<h2>`; the fold button only exists in full screen, where the bubble can
+  actually close, so the panel no longer offers a control that does nothing
+  (`src/ui/table.js`, `src/style.css`).
+
 - Every table has a full-screen mode. A **Full screen** button beside *Leave
   table* hides the header and footer, hands the felt the whole viewport and
   docks the action bar at the bottom, on phones as well as desktops; it asks the

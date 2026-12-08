@@ -181,12 +181,16 @@ export function mountTable(root, ctx) {
           <strong>${esc(message.login)}</strong><span>${esc(message.body)}</span>
         </p>`).join('')
       : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this.</p>'
+    // Outside full screen the chat is always open, so the title is plain text.
+    // The button only exists in theatre mode, where the bubble folds away.
     return `<article class="panel chat-panel ${chatOpen ? 'is-open' : ''} ${chatNews ? 'has-news' : ''}" data-chat-panel>
-      <button class="chat-toggle" type="button" data-chat-toggle aria-expanded="${chatOpen}">
-        <span class="chat-toggle-text">Table chat</span>
+      <div class="chat-head">
+        <h2 class="chat-title">Table chat</h2>
         ${chatUnread ? `<span class="chat-unread" aria-label="${chatUnread} unread">${chatUnread}</span>` : ''}
         <span class="chat-caret" aria-hidden="true">▾</span>
-      </button>
+        <button class="chat-toggle" type="button" data-chat-toggle aria-expanded="${chatOpen}"
+          aria-label="Table chat"></button>
+      </div>
       ${latest ? `<p class="chat-peek">${esc(latest.login)}: ${esc(latest.body)}</p>` : ''}
       <div class="chat-body">
         <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>

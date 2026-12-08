@@ -92,6 +92,18 @@ viewport, the action zone docks at the bottom, and the online table drops its
 invite and rules panels and pins the chat to the top-right corner as a
 translucent bubble — solid only while it is open or a message is waiting.
 
+The `.screen` is exactly `100dvh` and hides its overflow, so the action zone is
+always on screen and the felt is the thing that scrolls. The short-landscape
+block at the end of `src/style.css` (`orientation: landscape` and
+`max-height: 560px`) tightens that further: Hold'em's seats become one grid row
+around the board, blackjack puts the dealer beside your hand, and the online
+felt lists your seat and the pot before the other chairs, because on a 390 px
+tall screen the felt has to scroll either way.
+
+The chat heading is an `<h2>`; `data-chat-toggle` is an invisible overlay button
+that is `display: none` outside full screen, so the fold only exists where the
+bubble can fold.
+
 ## Adding a table
 
 1. Put any new rules in `src/lib/` as plain functions and state. No DOM.

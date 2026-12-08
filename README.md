@@ -114,6 +114,10 @@ see-through bubble: tap it to open, or leave it folded and it comes to full ink
 with an unread count when someone talks. Press the button again (or leave the
 table) to come back to the room.
 
+A phone held sideways is short: the betting controls stay docked at the bottom,
+the felt scrolls inside the space that is left, and the seats move into a row
+around the board so no chair is cut off.
+
 When you sign in, the browser stack and your online chips are the same pool:
 1,000 to start, stored on the server, shared by the bot tables and the online
 room. The chip cage tops up that shared stack.
