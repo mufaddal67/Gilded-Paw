@@ -159,8 +159,10 @@ Decisions worth keeping:
 - **Invites are friends-only** and bound to a live table; the short code is the
   shareable part.
 
-Online chips (`users.chips`) are separate from the browser stack in
-`localStorage`. The single-player tables never read or write the server one.
+When a player is signed in, the browser stack and `users.chips` are the same
+pool: offline play pushes its new balance to the account and online play writes
+the table result back to the browser stack, so the chip cage and the bot tables
+use the online chips.
 
 ## Chips and money
 

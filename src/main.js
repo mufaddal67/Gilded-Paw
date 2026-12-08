@@ -8,6 +8,7 @@ import { createCage } from './ui/cage.js'
 import { GAMES } from './games.js'
 import { registerServiceWorker } from './pwa.js'
 import { session } from './lib/session.js'
+import { api } from './lib/api.js'
 import { mountAccount } from './ui/account.js'
 import { mountFriends } from './ui/friends.js'
 import { mountOnline } from './ui/online.js'
@@ -106,6 +107,30 @@ let cleanup = null
 let route = 'lobby'
 let currentTable = null
 
+let pushTimer = 0
+let pushingChips = false
+
+async function pushChipsNow() {
+  if (!session.signedIn || !session.user || pushingChips) return
+  pushingChips = true
+  try {
+    const data = await api('/api/me/chips', { method: 'POST', body: { chips: wallet.balance } })
+    if (data?.user) {
+      session.user.chips = data.user.chips
+      session.emit()
+    }
+  } catch {
+    /* offline or rejected; the next sync will retry */
+  } finally {
+    pushingChips = false
+  }
+}
+
+function schedulePushChips() {
+  clearTimeout(pushTimer)
+  pushTimer = setTimeout(() => { pushChipsNow() }, 400)
+}
+
 let shownBalance = null
 let tallyFrame = 0
 const quietMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -181,6 +206,8 @@ function paintWhoList() {
 wallet.subscribe((balance) => {
   paintWallet(balance)
   if (!whoPop.hidden) paintWhoList()
+  if (wallet.syncing) return
+  if (session.signedIn) schedulePushChips()
 })
 paintWallet(wallet.balance)
 paintName()
@@ -192,8 +219,12 @@ function updateNav() {
   })
 }
 
-function navigate(next) {
+async function navigate(next) {
   if (!screens[next]) next = 'lobby'
+  if (session.signedIn && (next === 'online' || next === 'table')) {
+    clearTimeout(pushTimer)
+    await pushChipsNow()
+  }
   cage.close()
   closeWho()
   if (cleanup) cleanup()
@@ -277,7 +308,13 @@ soundButton.addEventListener('click', () => {
 })
 
 accountButton.addEventListener('click', () => navigate(session.user ? 'account' : 'account'))
-session.subscribe(paintAccount)
+function onSessionChange() {
+  paintAccount()
+  if (session.signedIn && session.user) {
+    wallet.signIn(session.user.login, session.user.chips)
+  }
+}
+session.subscribe(onSessionChange)
 paintAccount()
 session.refresh()
 session.startPolling()

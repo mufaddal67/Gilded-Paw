@@ -59,6 +59,7 @@ function load() {
 
 let store = load()
 const listeners = new Set()
+let syncing = false
 
 function save() {
   try {
@@ -84,7 +85,36 @@ export const wallet = {
     if (!player) return
     player.chips = Math.max(0, Math.round(Number(value) || 0))
     save()
+    syncing = false
     emit()
+  },
+  /** Write a balance that came from the server: updates storage and the
+   *  header without scheduling a push back up. */
+  sync(value) {
+    const player = store.players[store.active]
+    if (!player) return
+    player.chips = Math.max(0, Math.round(Number(value) || 0))
+    save()
+    syncing = true
+    emit()
+    syncing = false
+  },
+  /** True while the last emit came from a server sync (no push needed). */
+  get syncing() {
+    return syncing
+  },
+  /** Switch the active offline player to the signed-in account and seed it
+   *  with the server's chip count, so offline and online share one pool. */
+  signIn(login, chips) {
+    const clean = cleanName(login)
+    if (!clean) return
+    if (!store.players[clean]) store.players[clean] = { chips: STARTING_CHIPS }
+    store.players[clean].chips = Math.max(0, Math.round(Number(chips) || 0))
+    store.active = clean
+    save()
+    syncing = true
+    emit()
+    syncing = false
   },
   add(amount) {
     this.set(this.balance + amount)

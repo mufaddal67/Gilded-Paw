@@ -17,9 +17,9 @@ export function mountAccount(root, ctx) {
     return `<div class="account-card">
       <p class="kicker">Signed in</p>
       <h1>${esc(user.login)}</h1>
-      <p class="account-line">Online chips <strong>${fmt(user.chips)}</strong></p>
-      <p class="account-hint">Your online stack lives on the room's server. The bot tables still use the
-      stack in this browser; the chip cage tops up the browser one.</p>
+      <p class="account-line">Your stack <strong>${fmt(user.chips)}</strong> chips</p>
+      <p class="account-hint">This stack is shared between the bot tables and the online room —
+      wins, losses and cage top-ups follow you either way.</p>
       <div class="account-actions">
         <button class="btn gold" data-goto="friends">Friends · ${session.friends.length}</button>
         <button class="btn" data-goto="online">Online tables</button>

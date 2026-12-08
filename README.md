@@ -104,9 +104,9 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   players seated at that table can read or post; messages are plain text, capped
   at 240 characters, one at a time, and they disappear with the table.
 
-Online chips are separate from the browser stack: 1,000 to start, stored on the
-server, touched only by online tables. The chip cage still tops up the local
-stack used by the bot tables.
+When you sign in, the browser stack and your online chips are the same pool:
+1,000 to start, stored on the server, shared by the bot tables and the online
+room. The chip cage tops up that shared stack.
 
 Local development runs the same API on `bun:sqlite`:
 

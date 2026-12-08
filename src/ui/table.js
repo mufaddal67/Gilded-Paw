@@ -340,6 +340,7 @@ export function mountTable(root, ctx) {
       if (data.table) {
         view = data.table
         lastPaint = ''
+        if (me()?.chips !== undefined) ctx.wallet.sync(me().chips)
         session.touchChips()
       } else if (body.login) {
         error = 'Invite sent.'
@@ -364,6 +365,7 @@ export function mountTable(root, ctx) {
     try {
       const data = await api(`/api/tables/${tableId}`)
       view = data.table
+      if (me()?.chips !== undefined) ctx.wallet.sync(me().chips)
       error = ''
     } catch (err) {
       error = err?.message ?? 'Lost the table.'

@@ -9,6 +9,13 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Offline and online chips are now one pool. Signing in switches the browser
+  stack to your account's chip count, offline play (bot tables, cage top-ups)
+  pushes its new balance to the server, and online tables write their result
+  back to the browser stack, so the header counter and the felt never disagree
+  about how many chips you have (`src/lib/wallet.js`, `src/main.js`,
+  `src/ui/table.js`, `src/ui/account.js`, `server/app.js`).
+
 - More room between buttons on a phone, and a pill behind the ones that had
   none. Rows that sat 4–6 px apart (raise chips, pot presets, nav items, friend
   actions, online seat actions) now keep at least 9–12 px, so nothing looks like
