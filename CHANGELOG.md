@@ -9,6 +9,10 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Offline wins and losses now survive the crossover into an account: signing in
+  adopts the browser stack when it has moved off the starting 1,000, logout and
+  tab close flush pending pushes, and leaving a table syncs the final balance
+  back to the wallet (`src/ui/account.js`, `src/main.js`, `src/ui/table.js`).
 - Offline and online chips are now one pool. Signing in switches the browser
   stack to your account's chip count, offline play (bot tables, cage top-ups)
   pushes its new balance to the server, and online tables write their result
