@@ -207,6 +207,16 @@ export function createApp({ db }) {
     return json(200, { user: { id: user.id, login: user.login, chips } })
   }
 
+  async function grantChips(request, body) {
+    const user = await requireUser(request)
+    if (user.login !== 'mufaddal') throw new HttpError(403, 'That button is not for you.')
+    const amount = Math.max(0, Math.round(Number(body?.amount) || 0))
+    if (amount <= 0) throw bad('Pick an amount first.')
+    await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [amount, user.id])
+    const row = await db.first('SELECT chips FROM users WHERE id = ?', [user.id])
+    return json(200, { user: { id: user.id, login: user.login, chips: row.chips } })
+  }
+
   async function me(request) {
     const user = await requireUser(request)
     await pruneTables()
@@ -783,6 +793,7 @@ export function createApp({ db }) {
     if (method === 'POST' && path === '/api/auth/logout') return logout(request)
     if (method === 'GET' && path === '/api/me') return me(request)
     if (method === 'POST' && path === '/api/me/chips') return setChips(request, await readBody(request))
+    if (method === 'POST' && path === '/api/me/grant') return grantChips(request, await readBody(request))
     if (method === 'POST' && path === '/api/friends/request') return addFriend(request, await readBody(request))
     if (method === 'POST' && path === '/api/friends/accept') return acceptFriend(request, await readBody(request))
     if (method === 'POST' && path === '/api/friends/remove') return removeFriend(request, await readBody(request))

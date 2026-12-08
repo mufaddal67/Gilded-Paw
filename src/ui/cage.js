@@ -3,6 +3,8 @@ import {
 } from '../lib/economy.js'
 import { CAGE_SLOT, rewardedAdsAvailable, showRewardedBreak } from '../lib/adsense.js'
 import { TOP_UP } from '../lib/wallet.js'
+import { session } from '../lib/session.js'
+import { api } from '../lib/api.js'
 import { sound } from '../lib/sound.js'
 import { celebrateWin } from './celebrate.js'
 import { esc, fmt } from './dom.js'
@@ -94,11 +96,28 @@ export function createCage({ wallet, onChange = () => {} }) {
     </article>`
   }
 
+  function adminCard() {
+    return `<article class="cage-card">
+      <div class="cage-card-head">
+        <div>
+          <h3>Admin grant</h3>
+          <p>House money for the house cat's keeper. Adds straight to your stack.</p>
+        </div>
+        <span class="tag gold">admin</span>
+      </div>
+      <div class="admin-grant">
+        <input type="number" min="1" step="1" placeholder="Amount" data-admin-amount />
+        <button class="btn gold cage-wide" data-admin-grant>Add chips</button>
+      </div>
+    </article>`
+  }
+
   function render() {
     const house = wallet.balance < 100
       ? `<button class="btn ghost cage-wide" data-house>House tick · +${fmt(TOP_UP)} chips</button>`
       : ''
 
+    const admin = session.signedIn && session.user?.login === 'mufaddal' || wallet.name === 'mufaddal'
     host.innerHTML = `
       <div class="cage-backdrop" data-close></div>
       <section class="cage" role="dialog" aria-modal="true" aria-labelledby="cage-title">
@@ -118,6 +137,7 @@ export function createCage({ wallet, onChange = () => {} }) {
           ${streakCard()}
           ${adCard()}
           ${house}
+          ${admin ? adminCard() : ''}
         </div>
         <p class="cage-foot">Play money only · nothing here costs real money</p>
       </section>`
@@ -128,6 +148,7 @@ export function createCage({ wallet, onChange = () => {} }) {
     host.querySelector('[data-claim]')?.addEventListener('click', claim)
     host.querySelector('[data-ad]')?.addEventListener('click', watchAd)
     host.querySelector('[data-house]')?.addEventListener('click', houseTick)
+    host.querySelector('[data-admin-grant]')?.addEventListener('click', adminGrant)
     wireAdSlots(host)
   }
 
@@ -177,6 +198,39 @@ export function createCage({ wallet, onChange = () => {} }) {
     flash = `The house spotted you ${fmt(TOP_UP)}`
     sound.chip()
     render()
+  }
+
+  async function adminGrant() {
+    if (busy) return
+    const input = host.querySelector('[data-admin-amount]')
+    const amount = Math.max(0, Math.round(Number(input?.value) || 0))
+    if (amount <= 0) {
+      flash = 'Pick an amount first.'
+      render()
+      return
+    }
+    busy = true
+    render()
+    const signedInAdmin = session.signedIn && session.user?.login === 'mufaddal'
+    try {
+      if (signedInAdmin) {
+        const data = await api('/api/me/grant', { method: 'POST', body: { amount } })
+        if (data?.user) {
+          wallet.sync(data.user.chips)
+          session.user.chips = data.user.chips
+          session.emit()
+        }
+      } else {
+        wallet.add(amount)
+      }
+      flash = `+${fmt(amount)} chips granted`
+      sound.chip()
+    } catch (err) {
+      flash = err?.message ?? 'That did not work.'
+    } finally {
+      busy = false
+      render()
+    }
   }
 
   function open() {

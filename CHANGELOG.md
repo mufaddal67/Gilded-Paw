@@ -9,6 +9,10 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The chip cage now has an admin grant for the `mufaddal` account: pick any
+  amount and add it straight to the stack, server-enforced so no other account
+  can use it (`server/app.js`, `src/ui/cage.js`).
+
 - Offline wins and losses now survive the crossover into an account: signing in
   adopts the browser stack when it has moved off the starting 1,000, logout and
   tab close flush pending pushes, and leaving a table syncs the final balance
