@@ -66,7 +66,15 @@ export function startHand(game, stack) {
   game.currentBet = 0
   game.toAct = 'you'
   game.you = freshPlayer({ name: 'You', stack: Math.max(stack, 0) })
-  game.bot = freshPlayer({ ...game.bot, stack: Math.max(game.bot.stack, 0) })
+  // Only the fox's identity and stack carry over. Spreading the whole seat
+  // kept the previous hand's cards, draw count and bets, so the bot played
+  // its old five cards alongside the new deal.
+  game.bot = freshPlayer({
+    name: game.bot.name,
+    avatar: game.bot.avatar,
+    aggression: game.bot.aggression,
+    stack: Math.max(game.bot.stack, 0),
+  })
 
   // Only the fox gets a free rebuy; the player's stack is theirs to manage.
   if (game.bot.stack < ANTE + MIN_BET) game.bot.stack += 1000

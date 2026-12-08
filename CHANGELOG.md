@@ -9,6 +9,34 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The online five-card draw no longer freezes one player out of the draw. The
+  table's repaint key left out `poker.phase` and `poker.seats`, so when one
+  player drew (or the betting round turned into the draw) the other player's
+  screen looked unchanged and kept the "waiting" panel for up to the presence
+  reset; the whole `poker` view is now part of the key, so a phase or seat
+  change repaints immediately (`src/ui/table.js`).
+
+- The house fox no longer plays two hands at once in offline five-card draw.
+  `startHand` spread the previous bot seat into the new one, which carried its
+  five old cards, `drawCount` and bets across, so the bot held ten cards and
+  the "drew N" tag from the last hand flashed on the new one; only the bot's
+  identity and stack now carry over (`src/lib/draw.js`).
+
+- Admin can now pay chips straight into another player's account by typing
+  their username in the cage, not just top up their own stack; the server still
+  enforces that only `mufaddal` can call it and adds the amount to the named
+  `users` row (`server/app.js`, `src/ui/cage.js`, `src/style.css`).
+
+- "Next hand" in offline blackjack now clears the settled hand so the previous
+  round's dealer and player cards do not linger on the felt while the next bet
+  is placed (`src/ui/blackjack.js`).
+
+- Fewer round trips behind the online felt: the redundant per-action
+  `/api/me/chips` GET is gone (the table payload already carries the stack),
+  the post-action follow-up poll drops from 600 ms to 300 ms, and the tick is
+  1 s instead of 1.2 s, all still one poll in flight at a time
+  (`src/ui/table.js`).
+
 - Five-card draw no longer skips a player's draw. The turn clock used to treat a
   table whose `turnAt` was unset (or stale from an older save) as already
   expired, so `autoAct` stood every pending player pat the moment the draw

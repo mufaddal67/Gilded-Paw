@@ -101,13 +101,14 @@ export function createCage({ wallet, onChange = () => {} }) {
       <div class="cage-card-head">
         <div>
           <h3>Admin grant</h3>
-          <p>House money for the house cat's keeper. Adds straight to your stack.</p>
+          <p>House money, server-enforced to the house cat's keeper. Leave the name empty to top up your own stack, or type a player's username to pay them straight into their account.</p>
         </div>
         <span class="tag gold">admin</span>
       </div>
       <div class="admin-grant">
+        <input type="text" maxlength="18" placeholder="Player username (blank = you)" data-admin-login autocomplete="off" />
         <input type="number" min="1" step="1" placeholder="Amount" data-admin-amount />
-        <button class="btn gold cage-wide" data-admin-grant>Add chips</button>
+        <button class="btn gold cage-wide" data-admin-grant>Give chips</button>
       </div>
     </article>`
   }
@@ -202,8 +203,9 @@ export function createCage({ wallet, onChange = () => {} }) {
 
   async function adminGrant() {
     if (busy) return
-    const input = host.querySelector('[data-admin-amount]')
-    const amount = Math.max(0, Math.round(Number(input?.value) || 0))
+    const login = String(host.querySelector('[data-admin-login]')?.value ?? '').trim()
+    const rawAmount = Number(host.querySelector('[data-admin-amount]')?.value)
+    const amount = Math.max(0, Math.round(rawAmount || 0))
     if (amount <= 0) {
       flash = 'Pick an amount first.'
       render()
@@ -214,16 +216,23 @@ export function createCage({ wallet, onChange = () => {} }) {
     const signedInAdmin = session.signedIn && session.user?.login === 'mufaddal'
     try {
       if (signedInAdmin) {
-        const data = await api('/api/me/grant', { method: 'POST', body: { amount } })
-        if (data?.user) {
+        const data = await api('/api/me/grant', { method: 'POST', body: { amount, login } })
+        if (data?.self && data.user) {
           wallet.sync(data.user.chips)
           session.user.chips = data.user.chips
           session.emit()
+          flash = `+${fmt(amount)} chips granted`
+        } else if (data?.user) {
+          flash = `+${fmt(amount)} chips to ${data.user.login}`
         }
+      } else if (login && login.toLowerCase() !== wallet.name.toLowerCase()) {
+        flash = 'Sign in as mufaddal to grant chips to other players.'
+        render()
+        return
       } else {
         wallet.add(amount)
+        flash = `+${fmt(amount)} chips granted`
       }
-      flash = `+${fmt(amount)} chips granted`
       sound.chip()
     } catch (err) {
       flash = err?.message ?? 'That did not work.'

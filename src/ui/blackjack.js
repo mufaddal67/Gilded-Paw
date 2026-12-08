@@ -91,6 +91,14 @@ export function mountBlackjack(root, ctx) {
   function nextRound() {
     if (game.phase !== 'done') return
     bettingOpen = true
+    // Clear the settled hand off the felt. Leaving game.dealer/game.hands in
+    // place showed the previous round's cards while the next bet was placed.
+    game.phase = 'bet'
+    game.dealer = []
+    game.hands = []
+    game.settlement = null
+    game.insurance = 0
+    staked = 0
     const affordable = snapChips(Math.min(lastBet, ctx.wallet.balance))
     bet = affordable >= 5 ? affordable : 0
     render()

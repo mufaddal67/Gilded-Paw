@@ -212,9 +212,18 @@ export function createApp({ db }) {
     if (user.login !== 'mufaddal') throw new HttpError(403, 'That button is not for you.')
     const amount = Math.max(0, Math.round(Number(body?.amount) || 0))
     if (amount <= 0) throw bad('Pick an amount first.')
-    await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [amount, user.id])
-    const row = await db.first('SELECT chips FROM users WHERE id = ?', [user.id])
-    return json(200, { user: { id: user.id, login: user.login, chips: row.chips } })
+    // Blank username tops up the admin's own stack; a username pays that
+    // player directly, still starting from the mufaddal account's authority.
+    const login = String(body?.login ?? '').trim()
+    const target = login ? await findUserByLogin(login) : user
+    if (!target) throw notFound(`No player goes by “${login}”.`)
+    await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [amount, target.id])
+    const row = await db.first('SELECT chips FROM users WHERE id = ?', [target.id])
+    return json(200, {
+      user: { id: target.id, login: target.login, chips: row.chips },
+      self: target.id === user.id,
+      amount,
+    })
   }
 
   async function myChips(request) {

@@ -243,7 +243,10 @@ export function mountTable(root, ctx) {
 
   function paint() {
     if (!view) return
-    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker?.hand, view.poker?.currentBet, view.poker?.result, view.poker?.legal, view.chat?.length, view.chat?.at(-1)?.id])
+    // The whole poker object is in the key: without its phase and seats, a
+    // table that moved from betting to the draw (or a seat that just drew)
+    // looked unchanged and the follower's screen never repainted.
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id])
     if (key === lastPaint) return
     lastPaint = key
 
@@ -340,8 +343,9 @@ export function mountTable(root, ctx) {
       if (data.table) {
         view = data.table
         lastPaint = ''
+        // The table payload already carries this seat's stack, so syncing it is
+        // enough — the old extra /api/me/chips GET doubled every action's traffic.
         if (me()?.chips !== undefined) ctx.wallet.sync(me().chips)
-        session.touchChips()
       } else if (body.login) {
         error = 'Invite sent.'
       }
@@ -356,7 +360,7 @@ export function mountTable(root, ctx) {
       busy = false
       paint()
       // Catch the house's reply without waiting out the whole tick.
-      setTimeout(() => { if (!stop && !busy) load() }, 600)
+      setTimeout(() => { if (!stop && !busy) load() }, 300)
     }
   }
 
@@ -396,7 +400,7 @@ export function mountTable(root, ctx) {
   // other until a click waited behind the whole pile. Now the next poll is
   // only scheduled once this one has answered, and an action in flight wins.
   let timer = 0
-  function schedulePoll(delay = 1200) {
+  function schedulePoll(delay = 1000) {
     if (stop) return
     clearTimeout(timer)
     timer = setTimeout(async () => {
