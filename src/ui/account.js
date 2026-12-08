@@ -1,4 +1,6 @@
 import { session } from '../lib/session.js'
+import { wallet } from '../lib/wallet.js'
+import { api } from '../lib/api.js'
 import { esc, fmt, typingInside } from './dom.js'
 
 /** Sign in, create an account, or look at the one you already have. */
@@ -75,6 +77,8 @@ export function mountAccount(root, ctx) {
         button.addEventListener('click', () => ctx.navigate(button.dataset.goto))
       })
       wrap.querySelector('[data-logout]').addEventListener('click', async () => {
+        // Push any offline gains before dropping the session.
+        try { await fetch('/api/me/chips', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chips: wallet.balance }) }) } catch { /* ignore */ }
         await session.logout()
         render()
         ctx.navigate('lobby')
@@ -96,8 +100,24 @@ export function mountAccount(root, ctx) {
       error = null
       render()
       try {
+        const offlineBalance = wallet.balance
         if (mode === 'signup') await session.signup(login, password)
         else await session.login(login, password)
+        // Carry the browser stack into the account: if the player earned or
+        // lost chips offline, the signed-in pool starts from that number
+        // instead of the server's, so nothing is lost crossing over.
+        const carry = offlineBalance !== 1000 || offlineBalance > (session.user?.chips ?? 0)
+        if (carry) {
+          wallet.signIn(session.user.login, offlineBalance)
+          try {
+            const data = await api('/api/me/chips', { method: 'POST', body: { chips: offlineBalance } })
+            if (data?.user) session.user.chips = data.user.chips
+          } catch {
+            /* the next sync will retry */
+          }
+        } else {
+          wallet.signIn(session.user.login, session.user?.chips ?? wallet.balance)
+        }
         draft.login = ''
         draft.password = ''
         busy = false

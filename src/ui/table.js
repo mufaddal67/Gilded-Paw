@@ -382,6 +382,7 @@ export function mountTable(root, ctx) {
     } catch {
       /* the table may already be gone */
     }
+    if (me()?.chips !== undefined) ctx.wallet.sync(me().chips)
     ctx.navigate('online')
   }
 

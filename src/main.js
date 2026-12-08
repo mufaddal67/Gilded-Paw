@@ -109,6 +109,7 @@ let currentTable = null
 
 let pushTimer = 0
 let pushingChips = false
+let pendingPush = false
 
 async function pushChipsNow() {
   if (!session.signedIn || !session.user || pushingChips) return
@@ -118,6 +119,7 @@ async function pushChipsNow() {
     if (data?.user) {
       session.user.chips = data.user.chips
       session.emit()
+      pendingPush = false
     }
   } catch {
     /* offline or rejected; the next sync will retry */
@@ -127,8 +129,16 @@ async function pushChipsNow() {
 }
 
 function schedulePushChips() {
+  pendingPush = true
   clearTimeout(pushTimer)
   pushTimer = setTimeout(() => { pushChipsNow() }, 400)
+}
+
+async function flushPendingPush() {
+  if (!pendingPush) return
+  clearTimeout(pushTimer)
+  await pushChipsNow()
+  pendingPush = false
 }
 
 let shownBalance = null
@@ -221,9 +231,8 @@ function updateNav() {
 
 async function navigate(next) {
   if (!screens[next]) next = 'lobby'
-  if (session.signedIn && (next === 'online' || next === 'table')) {
-    clearTimeout(pushTimer)
-    await pushChipsNow()
+  if (session.signedIn) {
+    await flushPendingPush()
   }
   cage.close()
   closeWho()
@@ -323,6 +332,19 @@ session.startPolling()
 document.addEventListener('pointerdown', () => sound.unlock(), { once: true })
 
 navigate('lobby')
+window.addEventListener('beforeunload', () => {
+  if (session.signedIn && pendingPush) {
+    // Best-effort: push the latest balance so offline gains survive a tab close.
+    const body = JSON.stringify({ chips: wallet.balance })
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/me/chips', new Blob([body], { type: 'application/json' }))
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+})
 registerServiceWorker()
 
 // AdSense is a single tag for the whole site; ad units fill themselves in when
