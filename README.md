@@ -106,6 +106,9 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
 - **Turn alert** — when the table waits on you, a short two-note bell plays and
   the browser tab reads *Your turn · Table CODE* until you act, so looking away
   does not cost you chips to the 45-second clock.
+- **Lost connection** — a failed table read keeps the last felt on screen, says
+  *Lost the table. Retrying…* and waits up to 8 seconds between tries, so a
+  phone that drops off the network recovers by itself.
 
 ## Full screen
 

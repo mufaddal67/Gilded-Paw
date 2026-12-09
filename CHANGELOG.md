@@ -9,6 +9,22 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- A lost online table says so and backs off instead of freezing. Each failed
+  read now raises a *Lost the table. Retrying…* line over the last felt and
+  grows the poll gap from 1 s to 8 s, then drops back to 1 s on the first good
+  answer; before, the screen sat on a stale felt with no hint that the network
+  was gone (`src/ui/table.js`).
+
+- The unread count on the folded chat bubble is per message, not per repaint.
+  Two lines that landed between polls used to show as one; the count now finds
+  the last read message in the list, caps at 99, and stays correct when the
+  server trims old chat (`src/ui/table.js`).
+
+- A table that has not painted yet shows *Opening the table*, and a table that
+  cannot be read shows the reason with **Try again** and **Online tables**
+  buttons. A deep link or a dropped session used to leave an empty screen
+  (`src/ui/table.js`).
+
 - An online table now tells you when it is your turn: a short two-note bell and
   the tab title turn into *Your turn · Table CODE* until you act or draw, then
   return to the room title. Without it a player who looked away lost chips to

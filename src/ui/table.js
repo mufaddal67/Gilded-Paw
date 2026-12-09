@@ -30,6 +30,9 @@ export function mountTable(root, ctx) {
   let busy = false
   let lastPaint = ''
   let stop = false
+  // Consecutive failed reads. The felt keeps its last picture, says it is
+  // retrying, and waits longer between tries instead of polling at a dead table.
+  let failures = 0
   let celebratedRound = 0
   let chatDraft = ''
   // The chat folds to a translucent corner bubble in theatre mode; it opens on
@@ -312,13 +315,35 @@ export function mountTable(root, ctx) {
     </ul>`
   }
 
+  /** First paint, and the screen after a failed first read: the room may
+   *  still be opening, or the link may be stale. Never leave a blank page. */
+  function bootShell() {
+    const key = `boot:${error}`
+    if (key === lastPaint) return
+    lastPaint = key
+    root.innerHTML = `<section class="screen room-screen">
+      <article class="panel empty-panel">
+        <h2>${error ? 'Table unavailable' : 'Opening the table'}</h2>
+        <p>${esc(error || 'Fetching the seats, the cards and the pot.')}</p>
+        ${error
+          ? '<div class="boot-actions"><button class="btn ghost" data-retry>Try again</button><button class="btn" data-goto-online>Online tables</button></div>'
+          : ''}
+      </article>
+    </section>`
+    root.querySelector('[data-retry]')?.addEventListener('click', () => { error = ''; lastPaint = ''; load() })
+    root.querySelector('[data-goto-online]')?.addEventListener('click', () => ctx.navigate('online'))
+  }
+
   function paint() {
-    if (!view) return
+    if (!view) {
+      bootShell()
+      return
+    }
     checkTurn()
     // The whole poker object is in the key: without its phase and seats, a
     // table that moved from betting to the draw (or a seat that just drew)
     // looked unchanged and the follower's screen never repainted.
-    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id])
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id, failures > 0])
     if (key === lastPaint) return
     lastPaint = key
 
@@ -330,11 +355,18 @@ export function mountTable(root, ctx) {
 
     // A message that arrived while the bubble was folded raises it to full ink
     // and leaves a count, so a busy felt never hides the table talking.
-    const latestChat = view.chat?.at(-1)
+    const messages = view.chat ?? []
+    const latestChat = messages.at(-1)
     if (latestChat?.id && latestChat.id !== chatSeen) {
       if (chatSeen !== null && !chatOpen) {
-        chatNews = true
-        chatUnread += 1
+        // Count every line that arrived since the last read, not every paint:
+        // two messages between polls used to show as one.
+        const seenAt = messages.findIndex((message) => message.id === chatSeen)
+        const fresh = seenAt >= 0 ? messages.length - seenAt - 1 : 1
+        if (fresh > 0) {
+          chatNews = true
+          chatUnread = Math.min(99, chatUnread + fresh)
+        }
       }
       chatSeen = latestChat.id
     }
@@ -345,6 +377,7 @@ export function mountTable(root, ctx) {
       : view.phase === 'betting' ? 'Place your bet' : view.phase === 'acting' ? 'Your move' : 'Settling'
 
     root.innerHTML = `<section class="screen room-screen">
+      ${failures ? '<p class="form-error" role="alert">Lost the table. Retrying…</p>' : ''}
       <div class="room-head">
         <div>
           <p class="kicker">Online · ${esc(view.poker?.label ?? view.game)} · table ${esc(view.code)}</p>
@@ -458,7 +491,9 @@ export function mountTable(root, ctx) {
       view = data.table
       if (me()?.chips !== undefined) ctx.wallet.sync(me().chips)
       error = ''
+      failures = 0
     } catch (err) {
+      failures += 1
       error = err?.message ?? 'Lost the table.'
     } finally {
       polling = false
@@ -492,7 +527,9 @@ export function mountTable(root, ctx) {
   // other until a click waited behind the whole pile. Now the next poll is
   // only scheduled once this one has answered, and an action in flight wins.
   let timer = 0
-  function schedulePoll(delay = 1000) {
+  // A dead table backs off to one try every 8 seconds; a live one keeps 1 s.
+  const pollDelay = () => (failures ? Math.min(8000, 1000 * 2 ** Math.min(failures - 1, 3)) : 1000)
+  function schedulePoll(delay = pollDelay()) {
     if (stop) return
     clearTimeout(timer)
     timer = setTimeout(async () => {

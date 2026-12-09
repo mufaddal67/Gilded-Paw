@@ -1985,6 +1985,7 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 }
 .chat-peek { display: none; }
 .room-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.boot-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 
 /* ----------------------------------------------------------- theatre mode */
 /* Full-screen felt for phones and desktops: the shell steps aside, the table
