@@ -14,6 +14,13 @@ export function typingInside(root) {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'
 }
 
+/** A table is known by its host: "mufaddal's table", not the code. */
+export function tableName(login) {
+  const name = String(login ?? '').trim()
+  if (!name) return ''
+  return `${name}${name.endsWith('s') ? "'" : "'s"} table`
+}
+
 export function esc(text) {
   return String(text).replace(/[&<>"']/g, (char) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]

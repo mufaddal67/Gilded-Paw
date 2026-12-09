@@ -1,6 +1,6 @@
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
-import { esc, typingInside } from './dom.js'
+import { esc, tableName, typingInside } from './dom.js'
 
 /** The online menu: start a table, join by code, or walk into a friend's room. */
 export function mountOnline(root, ctx) {
@@ -62,10 +62,13 @@ export function mountOnline(root, ctx) {
   function tableCard(table, canJoin) {
     const names = table.players.map((p) => esc(p.login)).join(', ') || 'empty'
     const seats = table.maxSeats ? ` · ${table.seats}/${table.maxSeats}` : ''
+    const game = GAME_LABEL[table.game] ?? 'Table'
+    // The host names the table; the code is only how you get in.
+    const title = tableName(table.host) || `${game} · ${table.code}`
     return `<div class="friend-row">
       <div class="friend-who">
-        <strong>${esc(GAME_LABEL[table.game] ?? 'Table')} · ${esc(table.code)}</strong>
-        <em>${names}${seats}${table.open ? '' : ' · full'}</em>
+        <strong>${esc(title)}</strong>
+        <em>${esc(game)} · ${names}${seats}${table.open ? '' : ' · full'}</em>
       </div>
       <div class="friend-actions">
         <button class="btn ${canJoin ? 'gold' : ''}" data-open="${esc(table.id)}">

@@ -110,6 +110,12 @@ bubble can fold.
 
 ## Adding a table
 
+A table is labelled by its host, not its code. The table payload already marks
+one player with `host: true`; the menu list has no such flag, so `listTables()`
+adds the host's `login` with one lookup per table. `tableName()` in
+`src/ui/dom.js` turns a login into *mufaddal's table* (or *James' table*), and
+both screens fall back to *Table CODE* if the name is missing.
+
 The table screen also owns the address: `openTable()` writes `#table/<id>` with
 `history.replaceState`, `navigate()` clears it for every other screen, and
 `main.js` reads it at boot so a reload reopens the table. That is why the table

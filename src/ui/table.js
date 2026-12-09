@@ -1,6 +1,6 @@
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
-import { cardHTML, esc, fmt } from './dom.js'
+import { cardHTML, esc, fmt, tableName } from './dom.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
@@ -68,6 +68,12 @@ export function mountTable(root, ctx) {
   }
 
   const isPoker = () => view && view.game !== 'blackjack'
+
+  /** The host names the table; the code stays in the kicker and the invite box. */
+  function tableTitle() {
+    const host = view?.players?.find((player) => player.host)?.login
+    return tableName(host) || `Table ${view?.code ?? ''}`
+  }
 
   /** True while the table is waiting on this player to act or to draw. */
   function waitingOnMe() {
@@ -444,7 +450,7 @@ export function mountTable(root, ctx) {
       <div class="room-head">
         <div>
           <p class="kicker">Online · ${esc(view.poker?.label ?? view.game)} · table ${esc(view.code)}</p>
-          <h1>Table ${esc(view.code)}</h1>
+          <h1>${esc(tableTitle())}</h1>
         </div>
         <div class="room-head-actions">
           ${fullscreenButtonHTML()}

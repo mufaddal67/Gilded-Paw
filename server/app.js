@@ -558,11 +558,14 @@ export function createApp({ db }) {
     )
     const shape = async (table) => {
       const players = await members(table.id)
+      const host = await db.first('SELECT login FROM users WHERE id = ?', [table.host_id])
       return {
         id: table.id,
         code: table.code,
         game: table.game,
         hostId: table.host_id,
+        // The menu names a table by its host, so the name has to be in the list.
+        host: host?.login ?? '',
         mine: players.some((p) => p.id === user.id),
         players: players.map((p) => ({ login: p.login, online: Date.now() - p.updated_at < PRESENCE_MS })),
         seats: players.length,

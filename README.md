@@ -103,6 +103,9 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
 - **Table chat** — every online table has a chat panel beside the felt. Only the
   players seated at that table can read or post; messages are plain text, capped
   at 240 characters, one at a time, and they disappear with the table.
+- **Named tables** — a table is called after its host, as in *mufaddal's table*,
+  in the room and in the online menu. The short code stays in the header and the
+  invite box, because that is what a friend types to join.
 - **Turn alert** — when the table waits on you, a short two-note bell plays and
   the browser tab reads *Your turn · Table CODE* until you act, so looking away
   does not cost you chips to the 45-second clock.

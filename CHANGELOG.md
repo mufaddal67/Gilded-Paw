@@ -9,6 +9,14 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- An online table is called after its host, not its code: the room heading and
+  the online menu both read *mufaddal's table* (or *James' table*), so a friend
+  can see whose room they are walking into. The code still sits in the header
+  and the invite box, which is where you need it to join, and a table with no
+  host name falls back to *Table CODE*. The menu list now carries the host
+  login, one small lookup per table (`server/app.js`, `src/ui/dom.js`,
+  `src/ui/table.js`, `src/ui/online.js`).
+
 - A reload or a shared link comes back to the same online table: `openTable()`
   puts `#table/<id>` in the address, every other screen clears it, and the boot
   reads it back. Full screen is remembered in `localStorage`
