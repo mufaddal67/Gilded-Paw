@@ -9,6 +9,17 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- An online table now tells you when it is your turn: a short two-note bell and
+  the tab title turn into *Your turn · Table CODE* until you act or draw, then
+  return to the room title. Without it a player who looked away lost chips to
+  the 45-second clock that checks or folds for them; the title is cleared when
+  the table screen unloads, so the lobby never keeps the alarm
+  (`src/ui/table.js`, `src/lib/sound.js`).
+
+- The online menu no longer says table chat is "coming in a later update".
+  Chat shipped; the line now says only the players at that table can read it
+  (`src/ui/online.js`).
+
 - Full screen now works with the phone held sideways. Under `560px` of height the
   screen is exactly one viewport tall, the bet controls keep their own slice at
   the bottom and the felt scrolls inside what is left, so nothing lands below

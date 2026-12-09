@@ -130,7 +130,7 @@ export function mountOnline(root, ctx) {
         <li><strong>Hold'em</strong> — five chairs, blinds 10 / 20, four betting rounds, side pots.</li>
         <li><strong>Five-card draw</strong> — heads-up, ante 20, one draw, two betting rounds.</li>
         <li><strong>Hidden cards</strong> — hole cards stay down until a showdown or a fold.</li>
-        <li><strong>Table chat</strong> — coming in a later update.</li>
+        <li><strong>Table chat</strong> — only the players at that table can read it.</li>
       </ul>
     </article>`
   }

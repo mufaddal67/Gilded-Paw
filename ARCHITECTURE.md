@@ -173,6 +173,12 @@ short beat — the clients poll every 1.5 seconds, one request in flight at a
 time, which paces the table. `AGENTS.md` lists how to recheck that in the
 browser's Network panel when online play feels slow.
 
+The table screen owns one browser-level signal: when `waitingOnMe()` turns true it
+plays `sound.turn()` and sets `document.title` to *Your turn · Table CODE*. That
+is the only way the screen reaches a player who has looked away, and the 45-second
+auto-act does not wait for them. The title returns to `PAGE_TITLE` when the turn
+passes and when the screen unmounts, so the lobby never keeps the alarm.
+
 Decisions worth keeping:
 
 - **The server deals.** Cards, the shoe, turn order and payouts live in the

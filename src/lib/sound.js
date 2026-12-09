@@ -167,6 +167,35 @@ export const sound = {
     }
   },
 
+  /**
+   * Two soft bells, a fifth apart, when the table turns to you. Short on
+   * purpose: it has to cut through a room without sounding like a win.
+   */
+  turn() {
+    if (muted) return
+    const ac = ensure()
+    if (!ac) return
+    wake(ac)
+    const start = ac.currentTime + 0.01
+    for (const [i, freq] of [783.99, 1174.66].entries()) {
+      const at = start + i * 0.16
+      const gain = ac.createGain()
+      envelope(gain, at, 0.055, 0.008, 0.42)
+      gain.connect(ac.destination)
+      for (const [k, shape] of ['triangle', 'sine'].entries()) {
+        const osc = ac.createOscillator()
+        osc.type = shape
+        osc.frequency.setValueAtTime(freq * (k ? 2 : 1), at)
+        const voice = ac.createGain()
+        voice.gain.value = k ? 0.18 : 1
+        osc.connect(voice)
+        voice.connect(gain)
+        osc.start(at)
+        osc.stop(at + 0.55)
+      }
+    }
+  },
+
   /** Short brass flourish for a winning hand. */
   win() {
     if (muted) return

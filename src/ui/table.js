@@ -4,6 +4,7 @@ import { cardHTML, esc, fmt } from './dom.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
+import { sound } from '../lib/sound.js'
 import { fullscreenButtonHTML } from './fullscreen.js'
 
 const RESULT_LABEL = {
@@ -19,6 +20,7 @@ const cardOf = (card) => ({ rank: card.r, suit: card.s })
 
 const BET_CHIPS = [10, 25, 100, 500]
 const CHAT_MAX = 240
+const PAGE_TITLE = 'The Gilded Paw · Card Room'
 
 /** A live online table. The server deals; this screen only paints. */
 export function mountTable(root, ctx) {
@@ -36,6 +38,9 @@ export function mountTable(root, ctx) {
   let chatNews = false
   let chatUnread = 0
   let chatSeen = null
+  // The tab title and a short bell are the only things that reach a player who
+  // has looked away; the 45-second clock does not wait for them to come back.
+  let turnKey = ''
   const seenCards = new Set()
   const poker = createPokerView()
 
@@ -55,6 +60,33 @@ export function mountTable(root, ctx) {
   }
 
   const isPoker = () => view && view.game !== 'blackjack'
+
+  /** True while the table is waiting on this player to act or to draw. */
+  function waitingOnMe() {
+    if (!view || !view.you) return false
+    if (view.poker) {
+      const poker = view.poker
+      if (poker.phase === 'waiting' || poker.phase === 'showdown') return false
+      if (poker.phase === 'draw') {
+        const seat = poker.seats[view.you]
+        return Boolean(seat && seat.reveal && !seat.folded && !seat.drawSubmitted)
+      }
+      return poker.turn === view.you
+    }
+    return view.phase === 'acting' && view.turn === view.you
+  }
+
+  function checkTurn() {
+    const now = waitingOnMe()
+    const key = now ? `${view.round}:${view.phase}:${view.turn ?? 'draw'}` : ''
+    if (now && key !== turnKey) {
+      sound.turn()
+      document.title = `Your turn · Table ${view.code}`
+    } else if (!now && turnKey) {
+      document.title = PAGE_TITLE
+    }
+    turnKey = key
+  }
 
   function me() {
     return view?.players.find((player) => player.id === view.you) ?? null
@@ -282,6 +314,7 @@ export function mountTable(root, ctx) {
 
   function paint() {
     if (!view) return
+    checkTurn()
     // The whole poker object is in the key: without its phase and seats, a
     // table that moved from betting to the draw (or a seat that just drew)
     // looked unchanged and the follower's screen never repainted.
@@ -433,8 +466,15 @@ export function mountTable(root, ctx) {
     paint()
   }
 
+  /** The title belongs to this table; clear it when the screen goes away. */
+  function stopTurnAlert() {
+    if (turnKey) document.title = PAGE_TITLE
+    turnKey = ''
+  }
+
   async function leave() {
     stop = true
+    stopTurnAlert()
     try {
       await api(`/api/tables/${tableId}/leave`, { method: 'POST' })
     } catch {
@@ -474,6 +514,7 @@ export function mountTable(root, ctx) {
 
   return () => {
     stop = true
+    stopTurnAlert()
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', wake)
   }
