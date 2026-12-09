@@ -9,6 +9,18 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- A reload or a shared link comes back to the same online table: `openTable()`
+  puts `#table/<id>` in the address, every other screen clears it, and the boot
+  reads it back. Full screen is remembered in `localStorage`
+  (`gilded-paw.theater.v1`), so the rebuilt table opens in the same mode without
+  asking for the browser's fullscreen again (`src/main.js`, `src/ui/fullscreen.js`).
+
+- A new chat line no longer rebuilds the whole online table. When only the chat
+  changed, the panel is replaced on its own, so the felt, the seats and their
+  card animations stay put and the table does not flicker every time somebody
+  talks; the tab also counts the first message that arrives after an empty chat
+  (`src/ui/table.js`).
+
 - Full-screen players can invite a friend again. The invite panel used to be
   `display: none` in theatre mode with no way back to it, so a host had to leave
   full screen to send an invite; a small **Invite** button now opens the same

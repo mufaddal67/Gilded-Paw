@@ -120,12 +120,17 @@ see-through bubble: tap it to open, or leave it folded and it comes to full ink
 with an unread count when someone talks. The bubble closes on Escape or a tap on
 the felt, and it stays above the on-screen keyboard while you type. **Invite**
 beside *Leave table* opens the friend list as a sheet, because full screen hides
-the side panels. Press the button again (or leave the table) to come back to the
-room.
+the side panels. Press the button again to come back to the room. The choice is
+remembered, so the next table, and a reload of this one, open the same way.
 
 A phone held sideways is short: the betting controls stay docked at the bottom,
 the felt scrolls inside the space that is left, and the seats move into a row
 around the board so no chair is cut off.
+
+An online table keeps its address (`#table/<id>`), so a reload comes back to the
+same table instead of the lobby, and the link can be shared with a friend who
+already sits there. If the table is full or gone, the screen says so and offers
+**Online tables**.
 
 When you sign in, the browser stack and your online chips are the same pool:
 1,000 to start, stored on the server, shared by the bot tables and the online

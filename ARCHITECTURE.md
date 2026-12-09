@@ -85,7 +85,11 @@ click listener — a screen that repaints every second cannot hold the state
 itself. The state is `body.is-theater` plus a best-effort
 `requestFullscreen()` on `<html>`; the class alone gives the immersive table on
 browsers without the API. `navigate()` calls `exitFullscreen()`, so the shell
-comes back with the next screen.
+comes back with the next screen, and calls `restoreFullscreen()` before a table
+mounts. The player's choice lives in `localStorage` under
+`gilded-paw.theater.v1`: leaving a table drops the layout class but keeps the
+preference, so the next table and a reload reopen the same way. Only tapping the
+button off, or leaving native fullscreen, forgets it.
 
 Under `body.is-theater`: `.topbar` and `.footer` hide, the felt takes the
 viewport, the action zone docks at the bottom, and the online table drops its
@@ -105,6 +109,14 @@ that is `display: none` outside full screen, so the fold only exists where the
 bubble can fold.
 
 ## Adding a table
+
+The table screen also owns the address: `openTable()` writes `#table/<id>` with
+`history.replaceState`, `navigate()` clears it for every other screen, and
+`main.js` reads it at boot so a reload reopens the table. That is why the table
+screen has a boot shell (`bootShell()`) that shows *Opening the table* and a
+readable error with **Try again** — a deep link can point at a closed table, and
+an empty `#view` would look broken.
+
 
 1. Put any new rules in `src/lib/` as plain functions and state. No DOM.
 2. Add a screen in `src/ui/` that exports `mountX(root, ctx)`.

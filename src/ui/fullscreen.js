@@ -9,6 +9,25 @@
  */
 
 const BODY_CLASS = 'is-theater'
+const STORE = 'gilded-paw.theater.v1'
+
+/** The player's choice, so a reload or the next table can honour it. */
+function wanted() {
+  try {
+    return localStorage.getItem(STORE) === 'on'
+  } catch {
+    return false
+  }
+}
+
+function remember(on) {
+  try {
+    if (on) localStorage.setItem(STORE, 'on')
+    else localStorage.removeItem(STORE)
+  } catch {
+    /* storage can be unavailable */
+  }
+}
 
 let active = false
 
@@ -39,6 +58,7 @@ export function fullscreenButtonHTML(extraClass = '') {
 
 async function toggle() {
   active = !active
+  remember(active)
   sync()
   try {
     if (active) {
@@ -54,7 +74,8 @@ async function toggle() {
   }
 }
 
-/** Called when leaving a table, so the shell comes back. */
+/** Called when leaving a table, so the shell comes back. The preference is
+ *  kept: the next table opens full screen again, and so does a reload. */
 export function exitFullscreen() {
   if (!active && !document.fullscreenElement) return
   active = false
@@ -62,6 +83,14 @@ export function exitFullscreen() {
   if (document.fullscreenElement && document.exitFullscreen) {
     document.exitFullscreen().catch(() => {})
   }
+}
+
+/** Re-apply the stored choice when the table screen mounts. The browser's own
+ *  fullscreen needs a tap, but the layout class does not. */
+export function restoreFullscreen() {
+  if (active || !wanted()) return
+  active = true
+  sync()
 }
 
 export function installFullscreen() {
@@ -73,9 +102,11 @@ export function installFullscreen() {
   })
 
   document.addEventListener('fullscreenchange', () => {
-    // Escape or the browser's own control left fullscreen; match the layout.
+    // Escape or the browser's own control left fullscreen; match the layout,
+    // and treat it as a choice so the next table does not force the mode back.
     if (!document.fullscreenElement && active) {
       active = false
+      remember(false)
       sync()
     }
   })

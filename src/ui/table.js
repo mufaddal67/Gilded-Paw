@@ -29,6 +29,7 @@ export function mountTable(root, ctx) {
   let error = ''
   let busy = false
   let lastPaint = ''
+  let lastChat = ''
   let stop = false
   // Consecutive failed reads. The felt keeps its last picture, says it is
   // retrying, and waits longer between tries instead of polling at a dead table.
@@ -42,6 +43,9 @@ export function mountTable(root, ctx) {
   let chatNews = false
   let chatUnread = 0
   let chatSeen = null
+  // A first paint with no messages is still a baseline: the first line that
+  // arrives later is news, not history to swallow.
+  let chatPrimed = false
   // The tab title and a short bell are the only things that reach a player who
   // has looked away; the 45-second clock does not wait for them to come back.
   let turnKey = ''
@@ -361,31 +365,43 @@ export function mountTable(root, ctx) {
     root.querySelector('[data-goto-online]')?.addEventListener('click', () => ctx.navigate('online'))
   }
 
+  /**
+   * Replace only the chat panel. A new line used to rebuild the whole screen,
+   * which restarted card animations and threw away the felt's scroll, so the
+   * chat is patched in place when nothing else changed.
+   */
+  function patchChat() {
+    const oldPanel = root.querySelector('[data-chat-panel]')
+    if (!oldPanel) return false
+    const oldLog = oldPanel.querySelector('[data-chat-log]')
+    const atBottom = !oldLog || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 48
+    const focus = chatFocusState()
+    const holder = document.createElement('div')
+    holder.innerHTML = chatPanel()
+    const panel = holder.firstElementChild
+    if (!panel) return false
+    oldPanel.replaceWith(panel)
+    wireChat(root, focus)
+    root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
+    const log = panel.querySelector('[data-chat-log]')
+    if (log && atBottom) log.scrollTop = log.scrollHeight
+    if (chatOpen) fitChat()
+    return true
+  }
+
   function paint() {
     if (!view) {
       bootShell()
       return
     }
     checkTurn()
-    // The whole poker object is in the key: without its phase and seats, a
-    // table that moved from betting to the draw (or a seat that just drew)
-    // looked unchanged and the follower's screen never repainted.
-    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id, failures > 0, inviteOpen])
-    if (key === lastPaint) return
-    lastPaint = key
 
-    // Keep the chat pinned to the newest line unless the reader scrolled back,
-    // and put the caret back if the player was mid-sentence when this repaint ran.
-    const oldLog = root.querySelector('[data-chat-log]')
-    const chatAtBottom = !oldLog || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 48
-    const chatFocus = chatFocusState()
-
-    // A message that arrived while the bubble was folded raises it to full ink
-    // and leaves a count, so a busy felt never hides the table talking.
+    // Chat bookkeeping runs before the paint keys: a line that lands while the
+    // felt is unchanged still has to raise the bubble and its count.
     const messages = view.chat ?? []
     const latestChat = messages.at(-1)
     if (latestChat?.id && latestChat.id !== chatSeen) {
-      if (chatSeen !== null && !chatOpen) {
+      if (chatPrimed && !chatOpen) {
         // Count every line that arrived since the last read, not every paint:
         // two messages between polls used to show as one.
         const seenAt = messages.findIndex((message) => message.id === chatSeen)
@@ -397,6 +413,26 @@ export function mountTable(root, ctx) {
       }
       chatSeen = latestChat.id
     }
+    chatPrimed = true
+
+    // The whole poker object is in the key: without its phase and seats, a
+    // table that moved from betting to the draw (or a seat that just drew)
+    // looked unchanged and the follower's screen never repainted.
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, failures > 0, inviteOpen])
+    const chatKey = JSON.stringify([view.chat?.length, view.chat?.at(-1)?.id, chatOpen, chatNews, chatUnread])
+    if (key === lastPaint) {
+      if (chatKey === lastChat) return
+      lastChat = chatKey
+      if (patchChat()) return
+    }
+    lastPaint = key
+    lastChat = chatKey
+
+    // Keep the chat pinned to the newest line unless the reader scrolled back,
+    // and put the caret back if the player was mid-sentence when this repaint ran.
+    const oldLog = root.querySelector('[data-chat-log]')
+    const chatAtBottom = !oldLog || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 48
+    const chatFocus = chatFocusState()
 
     const pokerView = isPoker()
     const heading = pokerView

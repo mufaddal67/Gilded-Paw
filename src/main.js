@@ -13,7 +13,7 @@ import { mountAccount } from './ui/account.js'
 import { mountFriends } from './ui/friends.js'
 import { mountOnline } from './ui/online.js'
 import { mountTable } from './ui/table.js'
-import { exitFullscreen, installFullscreen } from './ui/fullscreen.js'
+import { exitFullscreen, installFullscreen, restoreFullscreen } from './ui/fullscreen.js'
 import { loadAdsense } from './lib/adsense.js'
 
 const app = document.querySelector('#app')
@@ -237,8 +237,13 @@ async function navigate(next) {
   }
   cage.close()
   closeWho()
-  // A table's theatre mode belongs to that table, not to the next screen.
+  // A table's theatre mode belongs to that table, not to the next screen,
+  // but the chosen preference follows the player into the next table.
   exitFullscreen()
+  if (next === 'table') restoreFullscreen()
+  else if (location.hash.startsWith('#table/')) {
+    history.replaceState(null, '', `${location.pathname}${location.search}`)
+  }
   if (cleanup) cleanup()
   view.innerHTML = ''
   route = next
@@ -255,6 +260,8 @@ async function navigate(next) {
 
 function openTable(tableId) {
   currentTable = tableId
+  // The table lives in the address, so a reload (or a shared link) reopens it.
+  history.replaceState(null, '', `#table/${encodeURIComponent(tableId)}`)
   navigate('table')
 }
 
@@ -334,7 +341,14 @@ session.startPolling()
 // Browsers only let audio start after a gesture; the first tap unlocks the room.
 document.addEventListener('pointerdown', () => sound.unlock(), { once: true })
 
-navigate('lobby')
+// A reload on a table comes back to that table; anything else starts in the lobby.
+const deepTable = /^#table\/([^/]+)$/.exec(location.hash)?.[1]
+if (deepTable) {
+  currentTable = decodeURIComponent(deepTable)
+  navigate('table')
+} else {
+  navigate('lobby')
+}
 window.addEventListener('beforeunload', () => {
   if (session.signedIn && pendingPush) {
     // Best-effort: push the latest balance so offline gains survive a tab close.
