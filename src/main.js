@@ -15,6 +15,7 @@ import { mountOnline } from './ui/online.js'
 import { mountTable } from './ui/table.js'
 import { exitFullscreen, installFullscreen, restoreFullscreen } from './ui/fullscreen.js'
 import { loadAdsense } from './lib/adsense.js'
+import { attachInstallLink } from './ui/install.js'
 
 const app = document.querySelector('#app')
 
@@ -66,6 +67,7 @@ app.innerHTML = `
     <span>Play-money chips only</span>
     <span>No purchases · no cash prizes</span>
     <span>Shuffles by cryptographic random</span>
+    <button class="footer-link install-link" id="install-app" type="button" hidden>Add to Home Screen</button>
     <a class="footer-link" href="/privacy.html">Privacy &amp; ads</a>
   </footer>
 `
@@ -364,6 +366,7 @@ window.addEventListener('beforeunload', () => {
 })
 installFullscreen()
 registerServiceWorker()
+attachInstallLink(app.querySelector('#install-app'))
 
 // AdSense is a single tag for the whole site; ad units fill themselves in when
 // their screen paints (src/ui/adslot.js).

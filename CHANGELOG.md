@@ -9,6 +9,17 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The room now asks to be installed: a **Keep the room in your pocket** card at
+  the top of the lobby, a footer **Add to Home Screen** link, Chrome's own
+  install dialog behind the button, and Share → Add to Home Screen steps for
+  Safari, which has no install event. "Not now" hides the card for 14 days, and
+  the card never appears inside the installed app. The app mark was redrawn as
+  a gold spade in a thin gilt ring on plum, rasterised to 192, 512, maskable
+  512 and the 180 Apple touch icon from `docs/app-icon.svg`; the manifest gains
+  a fuller description and `orientation: any`, and the worker cache moves to
+  `paw-v2` for the new artwork (`src/ui/install.js`, `src/ui/lobby.js`,
+  `src/main.js`, `src/style.css`, `public/manifest.webmanifest`,
+  `public/sw.js`, `docs/app-icon.svg`).
 - An online table is called after its host, not its code: the room heading and
   the online menu both read *mufaddal's table* (or *James' table*), so a friend
   can see whose room they are walking into. The code still sits in the header

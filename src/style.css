@@ -2254,3 +2254,90 @@ body.is-theater .fs-btn {
   }
   body.is-theater .chat-panel .chat-log { max-height: 40dvh; }
 }
+
+/* --------------------------------------------------------------- install */
+
+.install-slot:empty { display: none; }
+
+.install-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(231, 195, 116, 0.28);
+  border-radius: 16px;
+  background:
+    radial-gradient(320px 120px at 4% 0%, rgba(231, 195, 116, 0.16), transparent 70%),
+    linear-gradient(120deg, rgba(46, 30, 46, 0.8), rgba(23, 14, 24, 0.9));
+}
+.install-card .install-icon { border-radius: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+.install-copy strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.install-copy p { margin-top: 3px; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+.install-actions { display: flex; align-items: center; gap: 8px; }
+.install-actions .btn { white-space: nowrap; }
+
+.footer .install-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.footer .install-link[hidden] { display: none; }
+.footer .install-link::before { content: '·'; margin-right: 20px; opacity: 0.6; }
+
+.install-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: end center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.install-sheet[hidden] { display: none; }
+.install-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 4, 7, 0.74);
+  backdrop-filter: blur(3px);
+}
+.install-help {
+  position: relative;
+  width: min(430px, 100%);
+  padding: 22px;
+  border: 1px solid rgba(231, 195, 116, 0.32);
+  border-radius: 20px;
+  background: linear-gradient(170deg, rgba(44, 28, 45, 0.99), rgba(19, 12, 20, 0.99));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  animation: install-rise 0.22s ease both;
+}
+.install-help .install-icon { border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+.install-help h2 { margin: 12px 0 14px; font-size: 1.32rem; line-height: 1.15; }
+.install-steps { margin: 0 0 14px; padding-left: 20px; font-size: 0.88rem; line-height: 1.6; }
+.install-steps li + li { margin-top: 7px; }
+.install-steps strong { color: var(--gold-bright); font-weight: 600; }
+.install-note { margin-bottom: 18px; color: var(--muted); font-size: 0.78rem; }
+.install-help .btn { width: 100%; }
+
+@keyframes install-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 560px) {
+  .install-card { grid-template-columns: auto minmax(0, 1fr); }
+  .install-actions { grid-column: 1 / -1; }
+  .install-actions .btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-help { animation: none; }
+}

@@ -23,12 +23,23 @@ until the API is running too.
 
 ## Install it
 
-The room is a Progressive Web App: `public/manifest.webmanifest`, PNG icons
-(192, 512 and a padded maskable one), and a hand-written service worker in
-`public/sw.js`. On a phone, open the built site and use **Add to Home Screen**
-(Chrome offers an install button on its own; Safari uses Share → Add to Home
-Screen). It then opens full-screen, with the felt and the chip cage working
-with no connection at all.
+The room is a Progressive Web App: `public/manifest.webmanifest` (name **The
+Gilded Paw · Card Room**, short name **Gilded Paw**), PNG icons at 192, 512 and
+a maskable 512, an Apple touch icon, and a hand-written service worker in
+`public/sw.js`. Installed, it opens full screen with the felt and the chip cage
+working offline.
+
+A slim **Keep the room in your pocket** card sits at the top of the lobby on a
+phone that can install. **Add to Home Screen** opens Chrome's own install
+dialog. Safari has no install event, so the button reads **How to add** and the
+same button opens a short sheet: Share, then Add to Home Screen, then Add.
+**Not now** hides the card for 14 days, the same box as the browser's own
+dismissal. The footer keeps an **Add to Home Screen** link so there is always a
+way back, and the card never shows inside an installed app.
+
+The icon art is `docs/app-icon.svg` (gold spade on plum, spade inside the 80%
+safe circle). Rasterise a size with headless Chrome, for example
+`--window-size=512,512 --screenshot=public/icons/icon-512.png`.
 
 The service worker only registers in production builds, so `bun run dev` never
 caches HMR modules. To test installability and offline mode locally, run

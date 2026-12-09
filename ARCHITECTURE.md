@@ -292,8 +292,19 @@ The target is a 390 × 844 phone; 360-wide screens are the floor.
 
 ## PWA
 
-- `public/manifest.webmanifest` — standalone display, theme `#120b12`, 192/512
-  icons plus a maskable one with the artwork inside the 80% safe circle.
+- `public/manifest.webmanifest` — standalone display, `orientation: any`,
+  theme `#120b12`, 192/512 icons plus a maskable one with the artwork inside
+  the 80% safe circle. Name **The Gilded Paw · Card Room**, short name **Gilded
+  Paw**; iOS reads `apple-mobile-web-app-title` for the home-screen label.
+- `src/ui/install.js` — one place owns installing. It holds the
+  `beforeinstallprompt` event (prevented, replayed from a button), treats an
+  installed app as done (`display-mode: standalone` or `navigator.standalone`),
+  and shows the Share → Add to Home Screen steps where no event exists (Safari)
+  or the browser refuses the prompt. `mountInstallCard()` renders the lobby
+  card and `attachInstallLink()` the footer link; both hide when the app is
+  installed. "Not now" and a dismissed prompt write `gilded-paw.install.v1`
+  with a timestamp, and the card stays away for 14 days. The card sits in the
+  lobby slot, not in a fixed overlay, so it never covers a table.
 - `public/sw.js` — installs the shell (`/`, `/index.html`, manifest, icons),
   answers page navigations network-first with the cached shell as the offline
   fallback, and serves hashed assets cache-first while refreshing them in the

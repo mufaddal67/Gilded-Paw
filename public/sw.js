@@ -1,6 +1,6 @@
 // The card room's service worker: the shell stays installed, the felt works
 // offline, and every deploy is fetched fresh the next time the app opens.
-const VERSION = 'paw-v1'
+const VERSION = 'paw-v2'
 const SHELL_CACHE = `${VERSION}-shell`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 

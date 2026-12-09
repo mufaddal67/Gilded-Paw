@@ -4,6 +4,7 @@ import { dailyFor } from '../lib/economy.js'
 import { GAMES } from '../games.js'
 import { LOBBY_SLOT } from '../lib/adsense.js'
 import { adSlotHTML, wireAdSlots } from './adslot.js'
+import { mountInstallCard } from './install.js'
 
 const ACE = { rank: 14, suit: 's' }
 const KING = { rank: 13, suit: 'h' }
@@ -36,6 +37,8 @@ export function mountLobby(root, ctx) {
   const daily = dailyFor(ctx.wallet.name)
 
   root.innerHTML = `<section class="screen lobby">
+    <div class="install-slot" data-install-slot></div>
+
     <div class="hero">
       <div class="hero-copy">
         <p class="kicker">Play money only · proper cards · questionable company</p>
@@ -144,6 +147,7 @@ export function mountLobby(root, ctx) {
   </section>`
 
   wireAdSlots(root)
+  const unmountInstall = mountInstallCard(root.querySelector('[data-install-slot]'))
 
   root.querySelectorAll('[data-go]').forEach((button) => {
     button.addEventListener('click', () => ctx.navigate(button.dataset.go))
@@ -160,5 +164,8 @@ export function mountLobby(root, ctx) {
     if (!dailyFor(ctx.wallet.name).canClaim) root.querySelector('.daily-btn')?.remove()
     if (value >= 100) root.querySelector('.broke-banner')?.remove()
   })
-  return () => offWallet()
+  return () => {
+    offWallet()
+    unmountInstall()
+  }
 }
