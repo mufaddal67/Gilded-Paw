@@ -38,6 +38,7 @@ export function mountTable(root, ctx) {
   // The chat folds to a translucent corner bubble in theatre mode; it opens on
   // a tap or when a message lands, and stays out of the felt's way otherwise.
   let chatOpen = false
+  let inviteOpen = false
   let chatNews = false
   let chatUnread = 0
   let chatSeen = null
@@ -77,6 +78,12 @@ export function mountTable(root, ctx) {
       return poker.turn === view.you
     }
     return view.phase === 'acting' && view.turn === view.you
+  }
+
+  function openInvite(open) {
+    inviteOpen = open
+    lastPaint = ''
+    paint()
   }
 
   function checkTurn() {
@@ -238,6 +245,20 @@ export function mountTable(root, ctx) {
     </article>`
   }
 
+  /**
+   * Keep an open bubble above the on-screen keyboard. The visual viewport
+   * shrinks when the keyboard appears, the layout viewport does not, so a
+   * fixed panel would otherwise put its input under the keys.
+   */
+  function fitChat() {
+    const panel = root.querySelector('[data-chat-panel]')
+    if (!panel || !chatOpen || !document.body.classList.contains('is-theater')) return
+    const vv = window.visualViewport
+    const top = panel.getBoundingClientRect().top
+    const room = (vv ? vv.height : window.innerHeight) - top - 10
+    panel.style.maxHeight = `${Math.max(150, Math.round(room))}px`
+  }
+
   /** In theatre mode the chat is a corner bubble: fold it or unfold it in place. */
   function toggleChat(force) {
     chatOpen = force ?? !chatOpen
@@ -252,10 +273,16 @@ export function mountTable(root, ctx) {
     if (chatOpen) panel.classList.remove('has-news')
     panel.querySelector('.chat-unread')?.remove()
     panel.querySelector('[data-chat-toggle]')?.setAttribute('aria-expanded', String(chatOpen))
-    if (!chatOpen) return
+    if (!chatOpen) {
+      panel.style.maxHeight = ''
+      return
+    }
     const log = panel.querySelector('[data-chat-log]')
     if (log) log.scrollTop = log.scrollHeight
-    panel.querySelector('[data-chat-form] input')?.focus()
+    fitChat()
+    const input = panel.querySelector('[data-chat-form] input')
+    input?.focus()
+    input?.scrollIntoView({ block: 'nearest' })
   }
 
   /** Where the caret sits if the player is typing in chat, else null. */
@@ -343,7 +370,7 @@ export function mountTable(root, ctx) {
     // The whole poker object is in the key: without its phase and seats, a
     // table that moved from betting to the draw (or a seat that just drew)
     // looked unchanged and the follower's screen never repainted.
-    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id, failures > 0])
+    const key = JSON.stringify([view.game, view.phase, view.turn, view.round, view.seats, view.players, view.dealer, view.poker, view.chat?.length, view.chat?.at(-1)?.id, failures > 0, inviteOpen])
     if (key === lastPaint) return
     lastPaint = key
 
@@ -386,6 +413,8 @@ export function mountTable(root, ctx) {
         <div class="room-head-actions">
           ${fullscreenButtonHTML()}
           <button class="btn ghost" data-leave>Leave table</button>
+          <button class="btn ghost invite-open" type="button" data-invite-open
+            aria-expanded="${inviteOpen}" aria-controls="room-invite">Invite</button>
         </div>
       </div>
       ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
@@ -397,8 +426,10 @@ export function mountTable(root, ctx) {
             ${pokerView ? poker.side(view, busy) : blackjackControls()}
           </article>
           ${chatPanel()}
-          <article class="panel room-invite">
-            <h2>Invite a friend</h2>
+          <article class="panel room-invite ${inviteOpen ? 'is-open' : ''}" id="room-invite">
+            <h2>Invite a friend
+              <button class="btn ghost invite-close" type="button" data-invite-close>Close</button>
+            </h2>
             <p class="panel-lede">Table code <strong class="code-badge">${esc(view.code)}</strong></p>
             ${invitePanel()}
           </article>
@@ -419,6 +450,9 @@ export function mountTable(root, ctx) {
 
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
+    root.querySelector('[data-invite-open]')?.addEventListener('click', () => openInvite(true))
+    root.querySelector('[data-invite-close]')?.addEventListener('click', () => openInvite(false))
+    if (chatOpen) fitChat()
     root.querySelectorAll('[data-invite]').forEach((button) => {
       button.addEventListener('click', () => send('/api/invites', { login: button.dataset.invite, tableId }))
     })
@@ -549,10 +583,32 @@ export function mountTable(root, ctx) {
   }
   document.addEventListener('visibilitychange', wake)
 
+  // The bubble folds on Escape or a tap on the felt, so a player who opened it
+  // to type can always get their table back without hunting for the title.
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return
+    if (inviteOpen) openInvite(false)
+    else if (chatOpen) toggleChat(false)
+  }
+  const onPickOutside = (event) => {
+    if (!chatOpen) return
+    if (event.target.closest?.('[data-chat-panel]')) return
+    if (event.target.closest?.('[data-chat-toggle]')) return
+    toggleChat(false)
+  }
+  const viewport = window.visualViewport
+  const onViewport = () => fitChat()
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('pointerdown', onPickOutside)
+  viewport?.addEventListener('resize', onViewport)
+
   return () => {
     stop = true
     stopTurnAlert()
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', wake)
+    document.removeEventListener('keydown', onKey)
+    document.removeEventListener('pointerdown', onPickOutside)
+    viewport?.removeEventListener('resize', onViewport)
   }
 }

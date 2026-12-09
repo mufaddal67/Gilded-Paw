@@ -1984,6 +1984,10 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   font-weight: 700;
 }
 .chat-peek { display: none; }
+/* The invite sheet only exists in full screen, where the side panels are
+   dropped; outside it the panel is part of the column and needs no button. */
+.invite-open,
+.invite-close { display: none; }
 .room-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .boot-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 
@@ -2057,6 +2061,24 @@ body.is-theater .chat-panel {
   opacity: 0.6;
   transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
+body.is-theater .invite-open { display: inline-flex; }
+body.is-theater .room-invite.is-open {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 70dvh;
+  overflow: auto;
+  transform: translateX(-50%);
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(38, 24, 40, 0.96), rgba(16, 10, 17, 0.98));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+body.is-theater .room-invite.is-open h2 { display: flex; align-items: center; gap: 10px; }
+body.is-theater .room-invite.is-open .invite-close { display: inline-flex; margin-left: auto; }
 body.is-theater .chat-panel:hover { opacity: 0.88; }
 body.is-theater .chat-panel.has-news {
   opacity: 1;

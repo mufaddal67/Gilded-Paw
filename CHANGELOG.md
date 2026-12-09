@@ -9,6 +9,17 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Full-screen players can invite a friend again. The invite panel used to be
+  `display: none` in theatre mode with no way back to it, so a host had to leave
+  full screen to send an invite; a small **Invite** button now opens the same
+  list as a sheet over the felt (`src/ui/table.js`, `src/style.css`).
+
+- The full-screen chat bubble closes on Escape or a tap on the felt, and it fits
+  itself above the phone keyboard. A fixed panel ignored the visual viewport, so
+  the message box could sit under the keys; the bubble now measures the space it
+  has on every viewport resize and scrolls its input into view when it opens
+  (`src/ui/table.js`, `src/style.css`).
+
 - A lost online table says so and backs off instead of freezing. Each failed
   read now raises a *Lost the table. Retrying…* line over the last felt and
   grows the poll gap from 1 s to 8 s, then drops back to 1 s on the first good

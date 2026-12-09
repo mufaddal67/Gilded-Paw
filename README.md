@@ -117,8 +117,11 @@ footer step aside, the felt fills the window on both phone and desktop, and the
 betting controls dock along the bottom so you choose your action from the table
 itself. On the online tables the chat moves to the top-right corner as a
 see-through bubble: tap it to open, or leave it folded and it comes to full ink
-with an unread count when someone talks. Press the button again (or leave the
-table) to come back to the room.
+with an unread count when someone talks. The bubble closes on Escape or a tap on
+the felt, and it stays above the on-screen keyboard while you type. **Invite**
+beside *Leave table* opens the friend list as a sheet, because full screen hides
+the side panels. Press the button again (or leave the table) to come back to the
+room.
 
 A phone held sideways is short: the betting controls stay docked at the bottom,
 the felt scrolls inside the space that is left, and the seats move into a row
