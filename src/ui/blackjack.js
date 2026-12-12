@@ -2,6 +2,7 @@ import { Blackjack, handValue, isBlackjack } from '../lib/blackjack.js'
 import { ACTION_LABEL, advise } from '../lib/strategy.js'
 import { cardId } from '../lib/cards.js'
 import { avatarHTML } from './characters.js'
+import { voiceFor } from '../lib/banter.js'
 import { cardHTML, chipsHTML, esc, fmt } from './dom.js'
 import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
@@ -20,6 +21,7 @@ export function mountBlackjack(root, ctx) {
   let seen = new Set()
   let disposed = false
   let bettingOpen = true
+  let dealerLine = null
 
   function cardFor(card, options = {}) {
     const id = cardId(card)
@@ -40,7 +42,26 @@ export function mountBlackjack(root, ctx) {
       ctx.wallet.add(game.settlement.totalReturn)
       credited = game.round
       if (game.settlement.totalReturn > staked) celebrateWin()
+      dealerLine = vesperSays(game.settlement.totalReturn - staked)
     }
+  }
+
+  // Vesper's line for the round, from the house's side of the table: the
+  // special moments (a natural, a bust) win over a plain win or loss.
+  function vesperSays(net) {
+    const settlement = game.settlement
+    const results = game.hands.map((hand) => hand.result)
+    let event = null
+    if (results.includes('blackjack')) event = 'playerBlackjack'
+    else if (settlement.dealerBlackjack && net < 0) event = 'dealerBlackjack'
+    else if (results.length && results.every((r) => r === 'bust')) event = 'playerBust'
+    else if (settlement.dealerBust && net > 0) event = 'dealerBust'
+    return voiceFor('vesper').react({
+      result: net > 0 ? 'lose' : net < 0 ? 'win' : 'push',
+      amount: Math.abs(net),
+      big: Math.abs(net) >= 200,
+      event,
+    })
   }
 
   function deal() {
@@ -100,6 +121,7 @@ export function mountBlackjack(root, ctx) {
     game.settlement = null
     game.insurance = 0
     staked = 0
+    dealerLine = null
     const affordable = snapChips(Math.min(lastBet, ctx.wallet.balance))
     bet = affordable >= 5 ? affordable : 0
     render()
@@ -201,6 +223,10 @@ export function mountBlackjack(root, ctx) {
         <p class="muted">This hand: staked ${fmt(staked)} · returned ${fmt(settlement?.totalReturn ?? 0)}${
           settlement?.insuranceStake ? ` · insurance ${settlement.insuranceReturn ? 'paid 2:1' : 'lost'}` : ''
         }</p>
+        ${dealerLine ? `<div class="banter"><p class="banter-line">
+          <span class="banter-face">${avatarHTML('cat', net > 0 ? 'sad' : net < 0 ? 'happy' : 'smug', ['bowtie', 'monocle'])}</span>
+          <span><strong>Vesper</strong> “${esc(dealerLine)}”</span>
+        </p></div>` : ''}
       </div>
       <button class="btn gold" data-act="next">Next hand</button>
     </div>`

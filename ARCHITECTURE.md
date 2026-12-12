@@ -29,6 +29,7 @@ src/lib/              rules, maths, storage, audio — no DOM in here
   economy.js          daily streak + rewarded-ad grants (localStorage)
   adsense.js          AdSense tag, ad units config, Ad Placement API rewarded break
   sound.js            synthesised card/chip/win audio
+  banter.js           what each bot says when a hand ends (win/loss/streak pools)
 
 src/ui/               one mountable screen per table, plus chrome
   lobby.js  blackjack.js  holdem.js  draw.js

@@ -1237,6 +1237,35 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .showdown-hands span { font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .showdown-hands strong { font-family: var(--font-display); font-weight: 600; color: var(--gold-bright); }
 
+/* Bot banter: the line a bot says when a hand ends, in the result panel so it
+   shows on phones and in theater mode too (the seat bubbles are hidden there). */
+.banter { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 6px; }
+.banter-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 12px 7px 7px;
+  border-radius: 14px 14px 14px 4px;
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid rgba(231, 195, 116, 0.16);
+  color: var(--cream);
+  font-size: 0.84rem;
+  font-style: italic;
+  line-height: 1.35;
+  animation: banter-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.banter-line + .banter-line { animation-delay: 0.12s; }
+.banter-line strong { font-style: normal; font-weight: 600; color: var(--gold-bright); margin-right: 4px; }
+.banter-face { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+@keyframes banter-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banter-line { animation: none; }
+}
+
 /* -------------------------------------------------------------- blackjack */
 
 .bj-felt { display: flex; flex-direction: column; gap: 16px; padding: 22px clamp(14px, 3vw, 30px) 26px; min-height: 400px; }
