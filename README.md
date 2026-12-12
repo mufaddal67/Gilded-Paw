@@ -94,6 +94,13 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   at least 8 characters. No email. Passwords are PBKDF2-SHA-256 hashes with
   per-user salts; sessions are random tokens in `HttpOnly`, `SameSite=Lax`
   cookies.
+- **Passwords** — change yours from the account screen with your current
+  password; every other device is signed out. There is no email, so each
+  account gets a one-time **recovery code** (`ABCD-EFGH-JKLM-NPQR`) when it is
+  made. **Forgot your password?** on the sign-in screen takes your username,
+  that code and a new password, then hands you a fresh code. You can make a new
+  code from the account screen at any time, and the `mufaddal` keeper account
+  can issue one for a player who lost both.
 - **Friends** — add someone by their login; it becomes a friendship when they
   accept. The friends screen also shows requests, pending invites and who is
   online.
@@ -201,7 +208,7 @@ Any Node 20+ host works the same way: `server/app.js` speaks `Request` /
 ## What is not here yet
 
 - Online blackjack splits, doubles and insurance (single-player only).
-- Password reset and profile pictures; the room has logins, not profiles.
+- Profile pictures; the room has logins, not profiles.
 
 `CHANGELOG.md` lists what each update changed.
 

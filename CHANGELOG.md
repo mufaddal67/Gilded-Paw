@@ -9,6 +9,20 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Players can change and reset their passwords. The account screen gains a
+  **Security** row: **Change password** asks for the current one, needs 8+
+  characters, and signs out every other device while keeping this one in;
+  **New recovery code** cancels the old code. Because the room has no email,
+  every new account is shown a one-time 16-character recovery code before it
+  reaches the friends screen, and **Forgot your password?** on sign-in takes
+  username + code + new password, then shows a replacement code (each code
+  works once). Wrong login and wrong code give the same answer, and resets
+  share the 12-tries-per-10-minutes throttle. Accounts made before this have
+  no code yet: sign in and make one, or the keeper (`mufaddal`) can issue one
+  from **Let a player back in**. Codes are stored as SHA-256 in a new
+  `recovery_codes` table, created on first use (`server/app.js`,
+  `server/schema.js`, `src/lib/session.js`, `src/ui/account.js`,
+  `src/style.css`).
 - Online blackjack counts an ace as eleven again. `cardValue` scored rank 14
   (the server's ace) as a ten, so an ace never turned soft, A-K read 20, no
   natural ever paid 3:2 and the dealer never had one; `handValue` already knew
