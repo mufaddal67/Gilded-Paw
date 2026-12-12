@@ -42,6 +42,14 @@ src/ui/               one mountable screen per table, plus chrome
   celebrate.js        confetti + horn
   sfx.js              deal sounds, timed to each card's animation
 
+test/                 `bun test`: the server engines and the API, no browser
+  helpers.js          'As'-style cards, stacked decks, chip totals
+  evaluator.test.js   hand ranking and best five of seven
+  holdem.test.js      blinds, turn order, raises, side pots, odd chip, fuzz
+  draw.test.js        ante, draw, turn order, leaving, fuzz
+  blackjack.test.js   ace values, naturals, dealer rules, payouts
+  api.test.js         createApp() on in-memory bun:sqlite, accounts' chips
+
 worker/index.js       Freebuff Sites worker that serves dist/
 deploy.json           Sites deployment manifest
 ```

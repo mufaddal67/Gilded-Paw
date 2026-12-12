@@ -316,6 +316,14 @@ export function createCage({ wallet, onChange = () => {} }) {
     if (event.key === 'Escape' && isOpen) close()
   })
 
+  // Keep the open cage's balance in step with the header, e.g. when a table
+  // poll or a push lands while the sheet is up.
+  wallet.subscribe((balance) => {
+    if (!isOpen) return
+    const value = host.querySelector('.cage-balance strong')
+    if (value) value.innerHTML = `${fmt(balance)}<em>chips</em>`
+  })
+
   return {
     open,
     close,

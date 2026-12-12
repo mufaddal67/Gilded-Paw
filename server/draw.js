@@ -98,10 +98,14 @@ export function startHand(state, players) {
 
   for (const id of state.order) commit(state, id, ANTE, 'Ante')
 
+  note(state, `Hand ${state.hand}. Antes of ${ANTE} posted, five cards each.`)
+  // A stack of exactly the ante is all in before the first bet, and an all-in
+  // seat has no legal action: handing it the turn froze the table for good.
+  // Nobody can bet against it, so go straight to the draw.
+  if (state.order.some((id) => state.seats[id].allIn)) return beginDraw(state)
   state.phase = 'betting'
   state.turn = state.order[1] // the non-dealer bets first
   state.turnAt = Date.now()
-  note(state, `Hand ${state.hand}. Antes of ${ANTE} posted, five cards each.`)
   return state
 }
 
@@ -385,13 +389,11 @@ export function leave(state, id) {
   seat.acted = true
   seat.lastAction = 'Left'
   note(state, `${seat.login} left the table.`)
-  if (state.phase === 'draw' && state.draw.pending.includes(id)) {
-    state.draw.pending = state.draw.pending.filter((pending) => pending !== id)
-    state.draw.done[id] = 0
-    if (!state.draw.pending.length) finishDraw(state)
-    return
-  }
-  advance(state)
+  // Heads-up, a leaver always hands the pot to the other player. Leaving in
+  // the draw used to wait for the stayer to draw, then open a betting round
+  // on the leaver's turn, which nobody could ever take.
+  state.draw.pending = state.draw.pending.filter((pending) => pending !== id)
+  settleFold(state)
 }
 
 export function autoAct(state) {

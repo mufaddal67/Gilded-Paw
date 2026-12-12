@@ -36,6 +36,10 @@ just hides it.
 
 ## Recheck: any other change
 
+- `bun test` passes. It runs in well under a second; touch a rule in `server/`
+  or `src/lib/evaluator.js` and add the case that would have caught it. Each
+  poker suite ends with a few hundred random hands that fail on a stall or on
+  a chip appearing or vanishing, so a new engine path is covered by them too.
 - `bun run build` passes, and the screens you touched still mount.
 - Money still only moves through `wallet.set` / the server's `syncStacks` and
   round settlement; no silent rebuys.

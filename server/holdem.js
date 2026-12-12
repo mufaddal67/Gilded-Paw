@@ -420,9 +420,13 @@ function showdown(state) {
     if (!entries.length) continue
     let best = entries[0]
     for (const entry of entries) if (compareEval(entry.ev, best.ev) > 0) best = entry
+    // The odd chip goes to the first winner left of the button, as at the
+    // single-player table; order[0] is the button itself, so it comes last.
+    const size = state.order.length
+    const fromButton = (id) => (state.order.indexOf(id) - 1 + size) % size
     const winners = entries
       .filter((entry) => compareEval(entry.ev, best.ev) === 0)
-      .sort((a, b) => state.order.indexOf(a.id) - state.order.indexOf(b.id))
+      .sort((a, b) => fromButton(a.id) - fromButton(b.id))
     const share = Math.floor(pot.amount / winners.length)
     let extra = pot.amount - share * winners.length
     for (const winner of winners) {
@@ -488,7 +492,11 @@ export function leave(state, id) {
     seat.acted = true
     seat.lastAction = 'Left'
     note(state, `${seat.login} left the table.`)
-    advance(state)
+    // advance() moves the turn on from whoever holds it, which is only right
+    // when the leaver held it. Someone leaving out of turn must not skip the
+    // player who is thinking; it can only end the hand by leaving one seat.
+    if (state.turn === id) advance(state)
+    else settleFold(state)
   }
 }
 
