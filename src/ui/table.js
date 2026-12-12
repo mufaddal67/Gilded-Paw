@@ -112,26 +112,46 @@ export function mountTable(root, ctx) {
     return view?.players.find((player) => player.id === view.you) ?? null
   }
 
+  const resultTag = (result, delta) => result
+    ? `<span class="seat-result is-${esc(result)}">${RESULT_LABEL[result] ?? esc(result)} ${delta ? `${delta > 0 ? '+' : ''}${fmt(delta)}` : ''}</span>`
+    : ''
+
+  /** A split seat shows each hand on its own line, its bet beside it. */
+  function seatHands(player, seat, isTurn) {
+    const hands = seat.hands?.length ? seat.hands : [{ cards: seat.cards, total: seat.total, bet: seat.bet }]
+    const split = hands.length > 1
+    return hands.map((hand, h) => {
+      // The first hand keeps the key it was dealt with, so a split only animates the new cards.
+      const key = (index, card) => `${view.round}:${player.id}:${h ? `${h}:` : ''}${index}:${card.r}${card.s}`
+      const live = split && isTurn && h === seat.active
+      return `<div class="seat-cards${split ? ' is-split' : ''}${live ? ' is-live' : ''}">
+        ${hand.cards.length
+          ? hand.cards.map((card, index) => dealt(card, key(index, card), index * 110)).join('')
+          : '<span class="seat-empty">no cards</span>'}
+        ${hand.total !== null && hand.total !== undefined ? `<span class="seat-total">${hand.total}</span>` : ''}
+        ${hand.doubled ? '<span class="pill">doubled</span>' : ''}
+        ${split ? `<span class="hand-bet">${fmt(hand.bet)}</span>${resultTag(hand.result, hand.delta)}` : ''}
+      </div>`
+    }).join('')
+  }
+
   function seatRow(player, popping) {
-    const seat = view.seats[player.id] ?? { cards: [], bet: 0, result: null, delta: 0, total: null }
+    const seat = view.seats[player.id] ?? { cards: [], hands: [], bet: 0, result: null, delta: 0, total: null }
     const isTurn = view.phase === 'acting' && view.turn === player.id
     const mine = player.id === view.you
+    // During a round the felt carries the whole stake: the bet plus any doubles and splits.
+    const onFelt = (view.phase === 'betting' ? seat.bet : seat.stake ?? seat.bet) || 0
     return `<div class="online-seat ${mine ? 'is-me' : ''} ${isTurn ? 'is-turn' : ''}">
       ${popping ? seatConfettiHTML() : ''}
       <div class="seat-head">
         <strong>${esc(player.login)}${player.host ? ' <span class="pill">host</span>' : ''}${mine ? ' <span class="pill">you</span>' : ''}</strong>
         <em>${fmt(player.chips)} chips${player.online ? '' : ' · away'}</em>
       </div>
-      <div class="seat-cards">
-        ${seat.cards.length
-          ? seat.cards.map((card, index) => dealt(card, `${view.round}:${player.id}:${index}:${card.r}${card.s}`, index * 110)).join('')
-          : '<span class="seat-empty">no cards</span>'}
-        ${seat.total !== null && seat.total !== undefined ? `<span class="seat-total">${seat.total}</span>` : ''}
-      </div>
+      ${seatHands(player, seat, isTurn)}
       <div class="seat-foot">
-        <span>${seat.bet ? `Bet ${fmt(seat.bet)}` : 'No bet'}</span>
-        ${seat.bet ? `<span class="seat-bet">${chipStackHTML(seat.bet, { size: 'xs' })}</span>` : ''}
-        ${seat.result ? `<span class="seat-result is-${esc(seat.result)}">${RESULT_LABEL[seat.result] ?? esc(seat.result)} ${seat.delta ? `${seat.delta > 0 ? '+' : ''}${fmt(seat.delta)}` : ''}</span>` : ''}
+        <span>${onFelt ? `Bet ${fmt(onFelt)}` : 'No bet'}</span>
+        ${onFelt ? `<span class="seat-bet">${chipStackHTML(onFelt, { size: 'xs' })}</span>` : ''}
+        ${resultTag(seat.result, seat.delta)}
       </div>
     </div>`
   }
@@ -186,10 +206,16 @@ export function mountTable(root, ctx) {
     }
     if (view.phase === 'acting') {
       if (view.turn === view.you) {
-        return `<p class="bet-line">Your move</p>
+        const seat = view.seats[view.you]
+        const hands = seat?.hands ?? []
+        const can = view.can ?? {}
+        const which = hands.length > 1 ? ` · hand ${(seat.active ?? 0) + 1} of ${hands.length}` : ''
+        return `<p class="bet-line">Your move${which}</p>
           <div class="bet-controls">
-            <button class="btn ghost" data-act="stand">Stand</button>
-            <button class="btn gold" data-act="hit">Hit</button>
+            <button class="btn ghost" data-act="stand" ${busy ? 'disabled' : ''}>Stand</button>
+            <button class="btn gold" data-act="hit" ${busy ? 'disabled' : ''}>Hit</button>
+            ${can.double ? `<button class="btn ghost" data-act="double" ${busy ? 'disabled' : ''}>Double</button>` : ''}
+            ${can.split ? `<button class="btn ghost" data-act="split" ${busy ? 'disabled' : ''}>Split</button>` : ''}
           </div>`
       }
       return `<p class="fine-print">Waiting for ${esc(view.players.find((player) => player.id === view.turn)?.login ?? 'the table')}.</p>`
@@ -347,7 +373,8 @@ export function mountTable(root, ctx) {
     return `<ul class="rules">
       <li>Bets ${view.minBet}–${view.maxBet} online chips</li>
       <li>Dealer stands on all 17s, naturals pay 3:2</li>
-      <li>Up to ${view.maxSeats} seats · one hand each</li>
+      <li>Up to ${view.maxSeats} seats · double on any two cards, split pairs to ${view.maxHands ?? 4} hands</li>
+      <li>Split aces take one card each · the dealer peeks for blackjack</li>
       <li>Standing pat for 45 seconds stands you automatically</li>
     </ul>`
   }

@@ -1729,6 +1729,11 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .invite-list { display: flex; flex-direction: column; gap: 8px; }
 .invite-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.86rem; }
 .seat-cards .card { --cw: 48px; }
+.seat-cards.is-split { justify-content: flex-start; align-items: center; flex-wrap: wrap; padding: 4px 6px; border-radius: 10px; border: 1px solid transparent; }
+.seat-cards.is-split + .seat-cards.is-split { margin-top: 6px; }
+.seat-cards.is-split .card { --cw: 40px; }
+.seat-cards.is-live { border-color: rgba(231, 195, 116, 0.55); background: rgba(231, 195, 116, 0.08); }
+.hand-bet { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* online poker */
 
