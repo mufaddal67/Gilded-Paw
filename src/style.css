@@ -2456,3 +2456,8 @@ body.is-theater .fs-btn {
   text-align: center;
 }
 .hh-card.is-red { color: #b3261e; }
+
+/* Sit out / I'm back under the Hold'em controls. */
+.away-row { margin-top: 12px; display: grid; gap: 8px; }
+.away-row .btn { width: 100%; }
+.away-row.is-away .fine-print { margin: 0; }

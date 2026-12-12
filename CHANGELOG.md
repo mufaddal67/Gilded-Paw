@@ -9,6 +9,17 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online Hold'em has **Sit out next hand** and **I'm back, deal me in** under
+  the controls. Sitting out keeps your chair and chips while the house plays it,
+  and you pay no blinds. A player the 45-second clock has acted for in two hands
+  running is sat out the same way, so a closed tab stops bleeding blinds and
+  stops holding the table for 45 seconds a street (the usual complaint about
+  disconnects at friends' tables). Any action of theirs or **I'm back** clears
+  it. A deal where every friend is away is refused instead of dealing the house
+  alone. New `POST /api/tables/:id/away` with `{ away }`; state keeps `away`,
+  `idle` and `idleHand` maps (`server/holdem.js`, `server/app.js`,
+  `src/ui/table.js`, `src/style.css`, `test/holdem.test.js`).
+
 - Online Hold'em and draw tables keep a **Recent hands** panel: the last eight
   settled hands, newest first, with the board, every player's cards, who
   folded, each hand's rank and who won how much. "It's rigged" is the most

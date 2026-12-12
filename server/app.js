@@ -872,6 +872,19 @@ export function createApp({ db }) {
     return json(200, { table: await tableView(request, table, user) })
   }
 
+  /** Hold'em only: skip the next deals until the player says they are back. */
+  async function sitOut(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    if (table.game !== 'holdem') throw bad('Only Hold\u2019em tables have sitting out.')
+    const seated = await db.first('SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?', [table.id, user.id])
+    if (!seated) throw bad('Sit at the table first.')
+    const state = JSON.parse(table.state)
+    holdem.setAway(state, user.id, Boolean(body.away))
+    await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
   async function act(request, tableId, body) {
     const user = await requireUser(request)
     const table = await tableRow(tableId)
@@ -1010,6 +1023,7 @@ export function createApp({ db }) {
       if (method === 'POST' && action === 'act') return act(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'draw') return discardCards(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'chat') return sendChat(request, tableId, await readBody(request))
+      if (method === 'POST' && action === 'away') return sitOut(request, tableId, await readBody(request))
     }
 
     const inviteMatch = path.match(/^\/api\/invites\/([A-Za-z0-9-]+)\/(accept|decline)$/)

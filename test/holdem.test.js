@@ -322,3 +322,48 @@ describe('hand history', () => {
     for (const hand of history[0].hands) expect(hand.cards.length).toBe(2)
   })
 })
+
+describe('sitting out', () => {
+  test('a player who sits out is skipped at the next deal and pays no blinds', () => {
+    const state = deal()
+    holdem.setAway(state, 'c', true)
+    while (state.phase === 'betting') act(state, 'fold')
+    holdem.startHand(state, players())
+    expect(state.seats.c.sittingOut).toBe(true)
+    expect(state.seats.c.totalBet).toBe(0)
+    expect(state.order).not.toContain('c')
+    expect(holdem.publicState(state, 'c').poker.away).toBe(true)
+    holdem.setAway(state, 'c', false)
+    while (state.phase === 'betting') {
+      if (state.seats[state.turn].bot) holdem.tick(state, state.turnAt + holdem.BOT_DELAY_MS)
+      else act(state, 'fold')
+    }
+    holdem.startHand(state, players())
+    expect(state.order).toContain('c')
+  })
+
+  test('two hands played by the clock sit a player out; acting again clears it', () => {
+    const state = holdem.freshState()
+    for (let hand = 0; hand < 2; hand++) {
+      holdem.startHand(state, players())
+      while (state.phase === 'betting') {
+        if (state.turn === 'a') {
+          state.turnAt = Date.now() - holdem.TIMEOUT_MS - 1
+          expect(holdem.autoAct(state)).toBe(true)
+        } else act(state, 'call')
+      }
+    }
+    expect(holdem.isAway(state, 'a')).toBe(true)
+    expect(holdem.publicState(state, 'a').poker.awayIdle).toBe(true)
+    holdem.startHand(state, players())
+    expect(state.seats.a.sittingOut).toBe(true)
+    holdem.setAway(state, 'a', false)
+    expect(holdem.isAway(state, 'a')).toBe(false)
+  })
+
+  test('the deal refuses when every friend is away instead of dealing the house alone', () => {
+    const state = holdem.freshState()
+    holdem.setAway(state, 'a', true)
+    expect(() => holdem.startHand(state, players().slice(0, 1))).toThrow(/sitting out/)
+  })
+})

@@ -388,6 +388,23 @@ export function mountTable(root, ctx) {
     if (!error) root.querySelector('[data-chat-form] input')?.focus()
   }
 
+  /** Hold'em: skip the next deals without leaving the chair. */
+  function awayToggle() {
+    const poker = view.poker
+    if (poker?.kind !== 'holdem' || !view.players.some((player) => player.id === view.you)) return ''
+    if (poker.away) {
+      return `<div class="away-row is-away">
+        <p class="fine-print">${poker.awayIdle
+          ? 'The clock played your last two hands, so you are sitting out until you come back.'
+          : 'You are sitting out. The house plays your chair until you come back.'}</p>
+        <button class="btn gold" type="button" data-away="0" ${busy ? 'disabled' : ''}>I'm back, deal me in</button>
+      </div>`
+    }
+    return `<div class="away-row">
+      <button class="btn ghost" type="button" data-away="1" ${busy ? 'disabled' : ''}>Sit out next hand</button>
+    </div>`
+  }
+
   /** The last few settled hands, every card face up, newest first. */
   function historyPanel() {
     const hands = view.poker?.history ?? []
@@ -547,6 +564,7 @@ export function mountTable(root, ctx) {
           <article class="panel room-actions">
             <h2>${heading}</h2>
             ${pokerView ? poker.side(view, busy) : blackjackControls()}
+            ${awayToggle()}
           </article>
           ${chatPanel()}
           <article class="panel room-invite ${inviteOpen ? 'is-open' : ''}" id="room-invite">
@@ -572,6 +590,9 @@ export function mountTable(root, ctx) {
     if (chatLog && chatAtBottom) chatLog.scrollTop = chatLog.scrollHeight
     wireChat(root, chatFocus)
 
+    root.querySelector('[data-away]')?.addEventListener('click', (event) => {
+      send(`/api/tables/${tableId}/away`, { away: event.currentTarget.dataset.away === '1' })
+    })
     root.querySelector('[data-history]')?.addEventListener('toggle', (event) => { historyOpen = event.target.open })
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
