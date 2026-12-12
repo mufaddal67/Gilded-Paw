@@ -107,9 +107,10 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
 - **Invites** — invite a friend from the friends screen or from the table. Each
   table has a short code, so anyone you send it to can join too.
 - **Online blackjack** — the server owns the shoe, the bets and the payouts.
-  Hit or stand, one hand per seat, up to four seats, dealer stands on all 17s,
-  naturals pay 3:2. Splits, doubles and insurance stay at the single-player
-  tables for now. Every seat shows its chip stack, your balance and a bet you
+  Hit, stand, double down on any first two cards, and split pairs up to four
+  hands (double after split, split aces take one card each). Up to four seats,
+  dealer stands on all 17s and peeks for blackjack, naturals pay 3:2.
+  Insurance stays at the single-player table for now. Every seat shows its chip stack, your balance and a bet you
   can build from real chip denominations.
 - **Online Hold'em** — up to five seats, no-limit, blinds 10/20, four betting
   rounds, all-ins and side pots, button alternates each hand. Friends take the
@@ -207,7 +208,7 @@ Any Node 20+ host works the same way: `server/app.js` speaks `Request` /
 
 ## What is not here yet
 
-- Online blackjack splits, doubles and insurance (single-player only).
+- Online blackjack insurance (single-player only).
 - Profile pictures; the room has logins, not profiles.
 
 `CHANGELOG.md` lists what each update changed.

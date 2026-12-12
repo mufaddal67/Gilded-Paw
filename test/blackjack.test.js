@@ -94,13 +94,20 @@ describe('a round', () => {
     expect(result(state, 'a')).toEqual(['push', 0])
   })
 
-  test('the dealer natural beats a 21 made of three cards', () => {
+  test('the dealer peeks: a dealer natural ends the round at the deal', () => {
+    // Nobody gets to hit, double or split into a natural, so only the bet is lost.
     const state = round({ a: '7s 7d' }, 'Ac Qc', '7h')
-    bj.act(state, 'a', 'hit')
-    expect(handValue(state.seats.a.cards).total).toBe(21)
-    expect(state.phase).toBe('dealer') // a hit to 21 ends the hand
+    expect(state.phase).toBe('dealer')
+    expect(() => bj.act(state, 'a', 'hit')).toThrow('No hand in play.')
     bj.settle(state)
     expect(result(state, 'a')).toEqual(['lose', -100])
+  })
+
+  test('a hit to 21 ends the hand', () => {
+    const state = round({ a: '7s 7d' }, 'Tc 8c', '7h')
+    bj.act(state, 'a', 'hit')
+    expect(handValue(state.seats.a.cards).total).toBe(21)
+    expect(state.phase).toBe('dealer')
   })
 
   test('the dealer stands on soft 17', () => {

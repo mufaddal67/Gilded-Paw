@@ -513,7 +513,7 @@ export function createApp({ db }) {
       state.phase === 'acting' && state.turn &&
       Date.now() - (state.turnAt ?? 0) > 45_000 && guard++ < 20
     ) {
-      bj.act(state, state.turn, 'stand')
+      bj.standAll(state, state.turn)
       changed = true
     }
     if (!changed) return
@@ -596,6 +596,7 @@ export function createApp({ db }) {
 
     await autoStand(table, state)
     const view = bj.publicState(state)
+    const myChips = players.find((p) => p.id === user.id)?.chips ?? 0
     return {
       id: table.id,
       code: table.code,
@@ -605,6 +606,8 @@ export function createApp({ db }) {
       minBet: bj.MIN_BET,
       maxBet: bj.MAX_BET,
       maxSeats: bj.MAX_SEATS,
+      maxHands: bj.MAX_HANDS,
+      can: bj.options(state, user.id, myChips),
       players: players.map((p) => ({
         id: p.id,
         login: p.login,
@@ -758,13 +761,13 @@ export function createApp({ db }) {
     return json(200, { left: true, hostId: table.host_id })
   }
 
-  /** Pays every seat back its stake plus the round's delta. */
+  /** Pays every seat back its stake (bet, doubles, splits) plus the round's delta. */
   async function finishRound(table, state) {
     bj.settle(state)
     for (const id of state.order) {
       const seat = state.seats[id]
       if (!seat) continue
-      await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [seat.bet + seat.delta, id])
+      await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [bj.stakeOf(seat) + seat.delta, id])
     }
     await saveState(table, state)
   }
@@ -829,7 +832,10 @@ export function createApp({ db }) {
       return json(200, { table: await tableView(request, table, user) })
     }
 
-    bj.act(state, user.id, String(body.action ?? ''))
+    // A double or a split puts another bet's worth on the felt; take it now,
+    // the same way the deal takes the opening bet.
+    const cost = bj.act(state, user.id, String(body.action ?? ''), user.chips)
+    if (cost) await db.run('UPDATE users SET chips = chips - ? WHERE id = ?', [cost, user.id])
     if (state.phase === 'dealer') await finishRound(table, state)
     await saveState(table, state)
     return json(200, { table: await tableView(request, table, user) })

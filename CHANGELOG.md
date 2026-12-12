@@ -9,6 +9,18 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online blackjack can double down and split. Double takes one card for a
+  second bet on any first two cards (after a split too); a pair splits into up
+  to four hands, each played in turn, and split aces take one card each. The
+  extra stake leaves the account the moment you press the button, like the
+  opening bet at the deal, and each hand settles on its own; a split 21 is a
+  plain win, not a natural. The dealer now peeks at the deal, so a dealer
+  blackjack ends the round before anyone can put a double or split into it.
+  The seat's `bet` stays the bet you chose for the next round; `stake` and
+  `hands` carry the round, and a seat saved before this deploy plays on as one
+  hand. The 45-second clock stands every open hand at once instead of one per
+  timeout. (`server/blackjack.js`, `server/app.js`, `src/ui/table.js`,
+  `test/blackjack-split.test.js`)
 - Players can change and reset their passwords. The account screen gains a
   **Security** row: **Change password** asks for the current one, needs 8+
   characters, and signs out every other device while keeping this one in;

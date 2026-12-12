@@ -164,7 +164,7 @@ server/app.js        routes, sessions, friends, invites, tables, table chat, pay
 error.js             HttpError with a status and a player-safe message
 server/schema.js     the SQL schema, run once per process
 server/cards.js      shoe, hand values, compact { r, s } cards
-server/blackjack.js  round state, bets, turn order, dealer, settlement
+server/blackjack.js  round state, bets, turn order, doubles, splits, dealer peek, settlement
 server/holdem.js     five-seat no-limit hold'em: blinds, streets, side pots, house players
 server/draw.js       heads-up five-card draw: ante, one draw, two streets
 server/poker.js      shared poker helpers: deck, evaluator bridge, pot, refunds
