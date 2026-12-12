@@ -73,6 +73,13 @@ const STATEMENTS = [
     code_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL
   )`,
+  // How much a player's balance has risen from browser-reported (offline)
+  // play in the current hour; see OFFLINE_GAIN_PER_HOUR in app.js.
+  `CREATE TABLE IF NOT EXISTS chip_allowance (
+    user_id TEXT PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    gained INTEGER NOT NULL
+  )`,
 ]
 
 // One promise per adapter: a process that talks to two databases (the test

@@ -231,7 +231,10 @@ Decisions worth keeping:
   shareable part.
 
 When a player is signed in, the browser stack and `users.chips` are the same
-pool: offline play pushes its new balance to the account and online play writes
+pool: offline play pushes its new balance to the account (the server takes a
+drop whole but caps a rise at 10,000 chips per rolling hour, `OFFLINE_GAIN_PER_HOUR`,
+because it cannot see the offline hands; the browser adopts the server's
+answer) and online play writes
 the table result back to the browser stack, so the chip cage and the bot tables
 use the online chips.
 

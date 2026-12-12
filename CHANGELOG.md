@@ -9,6 +9,18 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- A signed-in account can no longer set its own chip count. `POST /api/me/chips`
+  wrote whatever number the browser sent, so one console call could give any
+  account a billion chips (and pass them to friends at a table). The server now
+  treats the number as a report: a drop lands whole, and a rise from the
+  offline tables, daily drop, ad rewards and broke top-up is held to 10,000
+  chips per rolling hour per account. Anything over that is refused, the
+  browser adopts the server's count and shows a one-line note saying when more
+  is allowed. Online tables move chips on the server and are not limited. The
+  allowance lives in a new `chip_allowance` table (`server/app.js`,
+  `server/schema.js`, `src/main.js`, `src/ui/account.js`, `src/style.css`,
+  `test/api.test.js`).
+
 - Online blackjack can double down and split. Double takes one card for a
   second bet on any first two cards (after a split too); a pair splits into up
   to four hands, each played in turn, and split aces take one card each. The

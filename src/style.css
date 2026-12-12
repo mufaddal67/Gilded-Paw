@@ -2366,3 +2366,23 @@ body.is-theater .fs-btn {
 @media (prefers-reduced-motion: reduce) {
   .install-help { animation: none; }
 }
+
+/* Offline chip cap: one status line above everything, gone after 7 s. */
+.chip-cap-notice {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(92vw, 460px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(18, 11, 18, 0.94);
+  border: 1px solid rgba(214, 178, 94, 0.5);
+  color: #f3e7c9;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.chip-cap-notice[hidden] { display: none; }

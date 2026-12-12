@@ -134,9 +134,20 @@ async function pushChipsNow() {
   try {
     const data = await api('/api/me/chips', { method: 'POST', body: { chips: sent } })
     if (data?.user) {
-      // Keep the session in step with the stack the player can see right now,
-      // even if more chips moved while this request was out.
-      session.user.chips = wallet.balance === sent ? data.user.chips : wallet.balance
+      if (data.capped) {
+        // The server refused part of an offline rise (the hourly allowance in
+        // server/app.js). Its count is the truth: adopt it, keep any chips
+        // that moved while this request was out, and say why the number fell.
+        const since = wallet.balance - sent
+        session.user.chips = data.user.chips
+        wallet.sync(data.user.chips)
+        if (since) wallet.set(data.user.chips + since)
+        showChipCapNotice(data)
+      } else {
+        // Keep the session in step with the stack the player can see right now,
+        // even if more chips moved while this request was out.
+        session.user.chips = wallet.balance === sent ? data.user.chips : wallet.balance
+      }
     }
   } catch {
     failed = true // offline or rejected; the next change, route or unload retries
@@ -152,6 +163,24 @@ async function pushChipsNow() {
     pendingPush = false
   }
   session.emit()
+}
+
+let capNoticeTimer = 0
+/** One quiet line at the bottom of the screen; no dialog to dismiss. */
+function showChipCapNotice({ limit, resetsAt }) {
+  let note = document.getElementById('chip-cap-notice')
+  if (!note) {
+    note = document.createElement('div')
+    note.id = 'chip-cap-notice'
+    note.className = 'chip-cap-notice'
+    note.setAttribute('role', 'status')
+    document.body.append(note)
+  }
+  const minutes = Math.max(1, Math.ceil(((resetsAt ?? Date.now()) - Date.now()) / 60000))
+  note.textContent = `Offline tables can add up to ${fmt(limit ?? 10000)} chips an hour to an account. More in ${minutes} min; online tables have no limit.`
+  note.hidden = false
+  clearTimeout(capNoticeTimer)
+  capNoticeTimer = setTimeout(() => { note.hidden = true }, 7000)
 }
 
 function schedulePushChips() {
