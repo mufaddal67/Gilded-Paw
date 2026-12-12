@@ -38,7 +38,14 @@ update; the commit for it is linked by message in the history.
   on an in-memory SQLite. The poker suites also play several hundred random
   hands each and fail on a stall or on a chip that appears or vanishes; that
   is how the five fixes above were found (`test/`, `package.json`).
-
+- The chip count in the header keeps up with the table: a win or a bet now
+  reads as the new balance in 160–320 ms instead of a 400–1,100 ms count-up,
+  and the 12-second account refresh no longer paints the server's older count
+  over chips that were still being saved (the header used to dip back, then
+  catch up, and the stale value could even be pushed back up). A push that
+  lands while another is in flight now follows it 150 ms later instead of being
+  dropped, and the open chip cage's balance updates live. (`src/main.js`,
+  `src/ui/cage.js`)
 - The room now asks to be installed: a **Keep the room in your pocket** card at
   the top of the lobby, a footer **Add to Home Screen** link, Chrome's own
   install dialog behind the button, and Share → Add to Home Screen steps for
