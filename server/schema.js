@@ -80,6 +80,13 @@ const STATEMENTS = [
     window_start INTEGER NOT NULL,
     gained INTEGER NOT NULL
   )`,
+  // One row per account opened, by hashed network address, kept a day; see
+  // SIGNUPS_PER_DAY in app.js.
+  `CREATE TABLE IF NOT EXISTS signups (
+    ip_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS signups_ip ON signups (ip_hash, created_at)`,
 ]
 
 // One promise per adapter: a process that talks to two databases (the test

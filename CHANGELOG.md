@@ -9,6 +9,14 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- One network address can open five accounts a day. Each new account starts
+  with 1,000 chips, so a stream of throwaway accounts losing to a main account
+  at a friends' table was free money (the "chip farming" other play-money
+  rooms report). The sixth sign-up in 24 hours gets a 429 asking them to sign
+  in instead. Addresses are kept as SHA-256 in a new `signups` table and
+  pruned after a day; local dev (no proxy address) is not limited
+  (`server/app.js`, `server/schema.js`, `test/api.test.js`).
+
 - Hold'em no longer loses chips when players who bet past the all-ins then
   fold. Their extra money formed a side pot nobody live could win, the
   showdown skipped it, and the chips vanished (one fuzz run lost 6,102 while

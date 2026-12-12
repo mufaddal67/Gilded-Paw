@@ -28,6 +28,12 @@ const CHAT_GAP = 1200
 // server and never touch this allowance.
 const OFFLINE_GAIN_PER_HOUR = 10_000
 const OFFLINE_WINDOW_MS = 60 * 60 * 1000
+// Every new account starts with START_CHIPS, so a stream of throwaway accounts
+// that lose to a main account at a friends' table is free money. Cap how many
+// accounts one network address can open a day; a household or a dorm still
+// fits. Addresses are stored hashed.
+const SIGNUPS_PER_DAY = 5
+const SIGNUP_WINDOW_MS = 24 * 60 * 60 * 1000
 const ENGINES = { blackjack: bj, holdem, draw: drawPoker }
 
 const text = new TextEncoder()
@@ -196,13 +202,24 @@ export function createApp({ db }) {
       throw bad(`The username “${login}” is already taken. Pick another one.`, 'login')
     }
 
+    const now = Date.now()
+    const ip = clientIp(request)
+    const ipHash = ip === 'local' ? null : await sha256Hex(`signup|${ip}`)
+    if (ipHash) {
+      await db.run('DELETE FROM signups WHERE created_at < ?', [now - SIGNUP_WINDOW_MS])
+      const recent = await db.first('SELECT COUNT(*) AS n FROM signups WHERE ip_hash = ?', [ipHash])
+      if ((recent?.n ?? 0) >= SIGNUPS_PER_DAY) {
+        throw new HttpError(429, 'Too many new accounts from this network today. Sign in to an existing one, or try again tomorrow.')
+      }
+    }
+
     const id = crypto.randomUUID()
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
-    const now = Date.now()
     await db.run(
       'INSERT INTO users (id, login, login_lower, pass_hash, salt, chips, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [id, login, login.toLowerCase(), await hashPassword(password, salt), salt, START_CHIPS, now, now],
     )
+    if (ipHash) await db.run('INSERT INTO signups (ip_hash, created_at) VALUES (?, ?)', [ipHash, now])
     const session = await newSession(request, id)
     // Every new account gets a recovery code at once: there is no email, so
     // this is the only way back in if the password is forgotten.

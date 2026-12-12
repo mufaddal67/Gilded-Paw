@@ -140,3 +140,20 @@ describe('browser-reported chips', () => {
     expect((await me.post('/api/me/chips', { chips: 'lots' })).body.user.chips).toBe(0)
   })
 })
+
+describe('new accounts per network', () => {
+  test('one address opens five accounts a day, then is told to wait', async () => {
+    const r = room()
+    const signup = (login) => r.app.handle(new Request('http://room.test/api/auth/signup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+      body: JSON.stringify({ login, password: 'correct horse' }),
+    }))
+    for (const login of ['farm1', 'farm2', 'farm3', 'farm4', 'farm5']) expect((await signup(login)).status).toBe(201)
+    const sixth = await signup('farm6')
+    expect(sixth.status).toBe(429)
+    expect(r.chips().length).toBe(5)
+    r.db.run('UPDATE signups SET created_at = created_at - 86400001')
+    expect((await signup('farm6')).status).toBe(201)
+  })
+})
