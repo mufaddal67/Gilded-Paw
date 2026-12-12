@@ -34,8 +34,10 @@ export function draw(shoe) {
   return shoe.pop() ?? { r: 2, s: 's' }
 }
 
+/** Blackjack value. Aces (stored as rank 14) start at eleven; handValue drops them to one. */
 export function cardValue(card) {
   if (!card) return 0
+  if (card.r === 14) return 11
   if (card.r >= 10) return 10
   return card.r
 }
@@ -48,13 +50,12 @@ export function handValue(cards) {
     total += cardValue(card)
     if (card.r === 14) aces++
   }
-  let soft = false
   while (total > 21 && aces > 0) {
     total -= 10
     aces--
   }
-  soft = aces > 0 && total + 10 <= 21 ? true : aces > 0
-  return { total, soft, aces }
+  // Any ace still counted as eleven makes the hand soft.
+  return { total, soft: aces > 0, aces }
 }
 
 export function isBlackjack(cards) {

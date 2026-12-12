@@ -382,6 +382,7 @@ export function createApp({ db }) {
     for (const [id, seat] of Object.entries(state.seats ?? {})) {
       if (typeof seat.stack !== 'number') continue
       if (id.startsWith('bot:')) continue // the house plays with house chips
+      if (seat.left) continue // gone from this table; their account moved on
       pairs.push([id, Math.max(0, Math.round(seat.stack))])
     }
     if (!pairs.length) return
@@ -625,8 +626,20 @@ export function createApp({ db }) {
     } else {
       await db.run('DELETE FROM table_players WHERE table_id = ? AND user_id = ?', [tableId, user.id])
       engineOf(table).leave?.(state, user.id)
-      delete state.seats[user.id]
+      // Write the leaver's stack while it is still at the table: a fold that
+      // ends the hand can hand them back an uncalled bet.
       await syncStacks(state)
+      // Mid-hand the seat has to stay, because the pot and the turn order
+      // still count it; deleting it crashed the next street and froze the
+      // table. A folded leaver is marked so syncStacks stops writing it (they
+      // may be winning or losing chips elsewhere); an all-in leaver is still
+      // in the hand and is paid at the showdown. The next deal drops both.
+      const gone = state.seats[user.id]
+      if (gone && (state.phase === 'betting' || state.phase === 'draw')) {
+        if (gone.folded) gone.left = true
+      } else {
+        delete state.seats[user.id]
+      }
     }
 
     const remaining = players.filter((p) => p.id !== user.id)

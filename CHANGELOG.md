@@ -9,6 +9,35 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online blackjack counts an ace as eleven again. `cardValue` scored rank 14
+  (the server's ace) as a ten, so an ace never turned soft, A-K read 20, no
+  natural ever paid 3:2 and the dealer never had one; `handValue` already knew
+  how to drop an ace to one, it just never got an eleven to drop
+  (`server/cards.js`).
+- A friend leaving a Hold'em hand no longer freezes the table. The leaver's
+  seat was deleted mid-hand, so the next street read a missing seat and threw,
+  the house tick swallowed the error and every later action failed. The seat
+  now stays, folded and marked `left`, until the next deal; `syncStacks` skips
+  a marked seat so a hand they walked out of cannot overwrite chips they won
+  elsewhere, and the leaver's stack is written once before the mark so an
+  uncalled bet that comes back to them is kept (`server/app.js`).
+- Leaving out of turn no longer skips the player who is thinking. `leave()`
+  called the same step as a normal action, which hands the turn to the next
+  chair, so the seat on turn lost their go; now only a leaver who held the turn
+  moves it on (`server/holdem.js`).
+- An online Hold'em split pot gives the odd chip to the first winner left of
+  the button, as the single-player table and the README say. The server sorted
+  winners from the button itself, so the dealer took it (`server/holdem.js`).
+- Five-card draw no longer freezes when a player's stack is exactly the 20-chip
+  ante: they were all in before the first bet and still handed the turn, which
+  no action could take, so the hand goes straight to the draw. Leaving during
+  the draw ends the hand for the player who stayed instead of opening a betting
+  round on the empty chair (`server/draw.js`).
+- `bun test` covers the rules behind every chip that moves: 81 tests for the
+  evaluator, the online Hold'em, draw and blackjack engines, and the API run
+  on an in-memory SQLite. The poker suites also play several hundred random
+  hands each and fail on a stall or on a chip that appears or vanishes; that
+  is how the five fixes above were found (`test/`, `package.json`).
 - The chip count in the header keeps up with the table: a win or a bet now
   reads as the new balance in 160–320 ms instead of a 400–1,100 ms count-up,
   and the 12-second account refresh no longer paints the server's older count
