@@ -16,6 +16,7 @@ bun run dev      # http://127.0.0.1:5173 — the tables
 bun run dev:api  # http://127.0.0.1:8788 — accounts, friends, online tables
 bun run build    # dist/
 bun run preview  # production build, needed to exercise the PWA
+bun test         # rules, payouts and the online room, no browser needed
 ```
 
 `bun run dev` alone is enough for solo play; the online screens stay offline
