@@ -280,3 +280,28 @@ describe('many random hands', () => {
     }
   })
 })
+
+describe('dead money', () => {
+  test('chips bet past the all-ins by players who then fold go to the live pot', () => {
+    // Fuzzing found this: two deep stacks build a side pot over three short
+    // all-ins, then both fold. Nobody live could win that side pot, so it was
+    // skipped and its chips disappeared.
+    const state = deal({ a: 1000, b: 1000, c: 100, d: 100, e: 100 })
+    const before = chipsInPlay(state, state.order)
+    act(state, 'raise', 100) // d all in
+    act(state, 'call') // e all in
+    act(state, 'raise', 300) // a
+    act(state, 'call') // b
+    act(state, 'call') // c all in
+    expect(state.street).toBe('flop')
+    act(state, 'check')
+    act(state, 'check')
+    expect(state.street).toBe('turn')
+    act(state, 'fold')
+    act(state, 'fold')
+    expect(state.phase).toBe('showdown')
+    expect(chipsInPlay(state, state.order)).toBe(before)
+    const won = state.result.winners.reduce((sum, w) => sum + w.amount, 0)
+    expect(won).toBe(900)
+  })
+})

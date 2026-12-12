@@ -9,6 +9,14 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Hold'em no longer loses chips when players who bet past the all-ins then
+  fold. Their extra money formed a side pot nobody live could win, the
+  showdown skipped it, and the chips vanished (one fuzz run lost 6,102 while
+  the summary still announced the full pot). That dead money now joins the
+  highest pot a live hand can win, at the online and the offline table. The
+  random-hands test had been failing about one run in thirty because of it
+  (`server/holdem.js`, `src/lib/holdem.js`, `test/holdem.test.js`).
+
 - A signed-in account can no longer set its own chip count. `POST /api/me/chips`
   wrote whatever number the browser sent, so one console call could give any
   account a billion chips (and pass them to friends at a table). The server now
