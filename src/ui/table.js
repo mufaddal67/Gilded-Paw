@@ -1,6 +1,7 @@
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { cardHTML, esc, fmt, tableName } from './dom.js'
+import { SUIT_SYMBOL, rankLabel } from '../lib/cards.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
@@ -30,6 +31,7 @@ export function mountTable(root, ctx) {
   let error = ''
   let busy = false
   let lastPaint = ''
+  let historyOpen = false
   let lastChat = ''
   let stop = false
   // Consecutive failed reads. The felt keeps its last picture, says it is
@@ -386,6 +388,32 @@ export function mountTable(root, ctx) {
     if (!error) root.querySelector('[data-chat-form] input')?.focus()
   }
 
+  /** The last few settled hands, every card face up, newest first. */
+  function historyPanel() {
+    const hands = view.poker?.history ?? []
+    if (!hands.length) return ''
+    const text = (cards) => cards.map((card) => {
+      const red = card.s === 'h' || card.s === 'd'
+      return `<span class="hh-card${red ? ' is-red' : ''}">${rankLabel(card.r)}${SUIT_SYMBOL[card.s]}</span>`
+    }).join('')
+    const rows = hands.map((entry) => `<li class="hh-hand">
+        <p class="hh-summary"><span class="hh-no">Hand ${entry.hand}</span> ${esc(entry.summary)}</p>
+        ${entry.board.length ? `<p class="hh-board"><span class="hh-label">Board</span>${text(entry.board)}</p>` : ''}
+        <ul class="hh-seats">${entry.hands.map((hand) => `<li class="${hand.won ? 'is-winner' : ''}${hand.folded ? ' is-folded' : ''}">
+            <span class="hh-login">${esc(hand.login)}</span>
+            <span class="hh-cards">${text(hand.cards)}</span>
+            <span class="hh-detail">${hand.won ? `+${fmt(hand.won)}` : hand.folded ? 'folded' : esc(hand.detail ?? '')}</span>
+          </li>`).join('')}</ul>
+      </li>`).join('')
+    return `<article class="panel room-history">
+      <details data-history ${historyOpen ? 'open' : ''}>
+        <summary><h2>Recent hands</h2><span class="hh-count">${hands.length}</span></summary>
+        <ol class="hh-list">${rows}</ol>
+        <p class="fine-print">Every deck is shuffled on the server from a cryptographic random source. Each hand appears here, all cards up, once it settles.</p>
+      </details>
+    </article>`
+  }
+
   function rules() {
     if (isPoker()) return `<ul class="rules">
       <li>${view.poker.kind === 'draw'
@@ -528,6 +556,7 @@ export function mountTable(root, ctx) {
             <p class="panel-lede">Table code <strong class="code-badge">${esc(view.code)}</strong></p>
             ${invitePanel()}
           </article>
+          ${pokerView ? historyPanel() : ''}
           <article class="panel room-rules">
             <h2>House rules</h2>
             ${rules()}
@@ -543,6 +572,7 @@ export function mountTable(root, ctx) {
     if (chatLog && chatAtBottom) chatLog.scrollTop = chatLog.scrollHeight
     wireChat(root, chatFocus)
 
+    root.querySelector('[data-history]')?.addEventListener('toggle', (event) => { historyOpen = event.target.open })
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
     root.querySelector('[data-invite-open]')?.addEventListener('click', () => openInvite(true))

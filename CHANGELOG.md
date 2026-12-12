@@ -9,6 +9,17 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Online Hold'em and draw tables keep a **Recent hands** panel: the last eight
+  settled hands, newest first, with the board, every player's cards, who
+  folded, each hand's rank and who won how much. "It's rigged" is the most
+  common review of every card app; letting players look back at what really
+  happened is the usual answer. The record lives in the table state
+  (`history`, filed by `recordHand` in `server/poker.js` at every showdown and
+  fold win) and shows nothing the felt did not already reveal. The panel
+  stays open across repaints and hides in full screen like the house rules
+  (`server/poker.js`, `server/holdem.js`, `server/draw.js`, `src/ui/table.js`,
+  `src/style.css`, `test/holdem.test.js`).
+
 - Players can mute someone in table chat: tap their name on any line. Their
   messages disappear for you, stop raising the chat bubble and the unread
   count, and stay hidden on every table and after a reload; a **Muted:** row

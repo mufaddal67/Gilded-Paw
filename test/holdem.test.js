@@ -305,3 +305,20 @@ describe('dead money', () => {
     expect(won).toBe(900)
   })
 })
+
+describe('hand history', () => {
+  test('each settled hand is filed newest first, cards and all, eight at most', () => {
+    const state = holdem.freshState()
+    for (let n = 0; n < 10; n++) {
+      holdem.startHand(state, players())
+      while (state.phase === 'betting') act(state, 'fold')
+    }
+    const history = holdem.publicState(state, 'a').poker.history
+    expect(history.length).toBe(8)
+    expect(history[0].hand).toBe(state.hand)
+    expect(history[1].hand).toBe(state.hand - 1)
+    expect(history[0].summary).toBe(state.result.summary)
+    expect(history[0].hands.length).toBe(5)
+    for (const hand of history[0].hands) expect(hand.cards.length).toBe(2)
+  })
+})

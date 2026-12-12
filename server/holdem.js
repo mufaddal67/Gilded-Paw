@@ -4,7 +4,7 @@
 // showdown or a fold; the folded hand is the one everyone gets to see.
 import { bad } from './errors.js'
 import { draw } from './cards.js'
-import { newDeck, bestOf, compareEval, hiddenSeat } from './poker.js'
+import { newDeck, bestOf, compareEval, hiddenSeat, recordHand } from './poker.js'
 
 export const GAME = 'holdem'
 export const MIN_BET = 20
@@ -405,6 +405,7 @@ function settleFold(state) {
     summary: `${winner.login} wins ${amount} — everyone else folded.`,
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -488,6 +489,7 @@ function showdown(state) {
       : 'The pot goes back to the table.',
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -638,6 +640,7 @@ export function publicState(state, viewerId) {
       seats,
       legal,
       result: state.result,
+      history: state.history ?? [],
       log: state.log,
       deckLeft: state.deck.length,
       maxSeats: MAX_SEATS,
