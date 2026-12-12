@@ -2391,13 +2391,14 @@ body.is-theater .fs-btn {
   .install-help { animation: none; }
 }
 
-/* Offline chip cap: one status line above everything, gone after 7 s. */
-.chip-cap-notice {
+/* One status line above everything (chip cap, play-time check); tap to close. */
+.room-notice {
   position: fixed;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 60;
+  width: max-content;
   max-width: min(92vw, 460px);
   padding: 10px 16px;
   border-radius: 12px;
@@ -2409,7 +2410,7 @@ body.is-theater .fs-btn {
   text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.chip-cap-notice[hidden] { display: none; }
+.room-notice[hidden] { display: none; }
 
 /* Recent hands: the last eight settled poker hands, every card shown. */
 .room-history details > summary {

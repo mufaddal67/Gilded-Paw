@@ -298,6 +298,7 @@ Notes for the live build:
 | `gilded-paw.players.v1` | `{ active, players: { name: { chips } } }` | `wallet.js` |
 | `gilded-paw.rewards.v1` | `{ name: { streak, lastClaim, adsDay, adsUsed } }` | `economy.js` |
 | `gilded-paw.muted.v1` | `string[]` of lower-cased logins hidden from table chat | `mute.js` |
+| `gilded-paw.playtime.v1` (sessionStorage) | `{ start, chips, name, told }` for the hourly play check | `main.js` |
 | `gilded-paw.sound.v1` | `'on' \| 'off'` | `sound.js` |
 | `gilded-paw.wallet.v1` | legacy single number, migrated into "Guest" | `wallet.js` |
 

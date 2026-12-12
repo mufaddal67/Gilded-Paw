@@ -9,6 +9,16 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- A gentle reality check: after each hour of play in a tab, a line at the
+  bottom says how long it has been and whether the stack is up, down or even
+  ("You've been at the tables for an hour and you are down 1,250 chips. Fancy
+  a break?"). It stays 15 seconds, closes on a tap and never blocks a table.
+  Players of social casino apps ask for this and app stores increasingly expect
+  it. The clock and starting stack live in `sessionStorage`
+  (`gilded-paw.playtime.v1`), so a reload keeps the clock and a new tab or a
+  different player starts fresh. The chip-cap note now shares the same
+  `.room-notice` line (`src/main.js`, `src/style.css`).
+
 - Online Hold'em has **Sit out next hand** and **I'm back, deal me in** under
   the controls. Sitting out keeps your chair and chips while the house plays it,
   and you pay no blinds. A player the 45-second clock has acted for in two hands

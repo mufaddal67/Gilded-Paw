@@ -165,23 +165,57 @@ async function pushChipsNow() {
   session.emit()
 }
 
-let capNoticeTimer = 0
+let noticeTimer = 0
 /** One quiet line at the bottom of the screen; no dialog to dismiss. */
-function showChipCapNotice({ limit, resetsAt }) {
-  let note = document.getElementById('chip-cap-notice')
+function showNotice(text, ms = 7000) {
+  let note = document.getElementById('room-notice')
   if (!note) {
     note = document.createElement('div')
-    note.id = 'chip-cap-notice'
-    note.className = 'chip-cap-notice'
+    note.id = 'room-notice'
+    note.className = 'room-notice'
     note.setAttribute('role', 'status')
+    note.addEventListener('click', () => { note.hidden = true })
     document.body.append(note)
   }
-  const minutes = Math.max(1, Math.ceil(((resetsAt ?? Date.now()) - Date.now()) / 60000))
-  note.textContent = `Offline tables can add up to ${fmt(limit ?? 10000)} chips an hour to an account. More in ${minutes} min; online tables have no limit.`
+  note.textContent = text
   note.hidden = false
-  clearTimeout(capNoticeTimer)
-  capNoticeTimer = setTimeout(() => { note.hidden = true }, 7000)
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => { note.hidden = true }, ms)
 }
+
+function showChipCapNotice({ limit, resetsAt }) {
+  const minutes = Math.max(1, Math.ceil(((resetsAt ?? Date.now()) - Date.now()) / 60000))
+  showNotice(`Offline tables can add up to ${fmt(limit ?? 10000)} chips an hour to an account. More in ${minutes} min; online tables have no limit.`)
+}
+
+// A gentle reality check, which players of social casino apps ask for and
+// app stores increasingly expect: every hour of play in this tab, say how
+// long it has been and how the stack has moved. Kept in sessionStorage so a
+// reload does not restart the clock; a new tab does.
+const PLAY_CHECK_MS = 60 * 60 * 1000
+const PLAY_KEY = 'gilded-paw.playtime.v1'
+function readPlaySession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PLAY_KEY) ?? 'null')
+    if (saved && Number.isFinite(saved.start) && Number.isFinite(saved.chips) && saved.name === wallet.name) return saved
+  } catch { /* start fresh */ }
+  const fresh = { start: Date.now(), chips: wallet.balance, name: wallet.name, told: 0 }
+  try { sessionStorage.setItem(PLAY_KEY, JSON.stringify(fresh)) } catch { /* ignore */ }
+  return fresh
+}
+readPlaySession()
+setInterval(() => {
+  if (document.hidden) return
+  const play = readPlaySession()
+  const hours = Math.floor((Date.now() - play.start) / PLAY_CHECK_MS)
+  if (hours < 1 || hours <= (play.told ?? 0)) return
+  play.told = hours
+  try { sessionStorage.setItem(PLAY_KEY, JSON.stringify(play)) } catch { /* ignore */ }
+  const moved = wallet.balance - play.chips
+  const swing = moved === 0 ? 'your stack is where it started'
+    : moved > 0 ? `you are up ${fmt(moved)} chips` : `you are down ${fmt(-moved)} chips`
+  showNotice(`You've been at the tables for ${hours === 1 ? 'an hour' : `${hours} hours`} and ${swing}. Fancy a break?`, 15000)
+}, 60_000)
 
 function schedulePushChips() {
   pendingPush = true
