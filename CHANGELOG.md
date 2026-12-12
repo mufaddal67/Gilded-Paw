@@ -9,6 +9,14 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Players can mute someone in table chat: tap their name on any line. Their
+  messages disappear for you, stop raising the chat bubble and the unread
+  count, and stay hidden on every table and after a reload; a **Muted:** row
+  under the log unmutes with one tap. The mute lives in this browser only
+  (`gilded-paw.muted.v1`), and the muted player is not told. Before this the
+  only escape from an abusive player was leaving the table
+  (`src/lib/mute.js`, `src/ui/table.js`, `src/style.css`).
+
 - One network address can open five accounts a day. Each new account starts
   with 1,000 chips, so a stream of throwaway accounts losing to a main account
   at a friends' table was free money (the "chip farming" other play-money

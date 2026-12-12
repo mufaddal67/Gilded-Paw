@@ -938,6 +938,29 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   color: var(--gold-deep);
 }
 .chat-msg span { display: block; overflow-wrap: anywhere; }
+.chat-msg .chat-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.chat-msg .chat-name:hover,
+.chat-msg .chat-name:focus-visible { text-decoration: underline; }
+.chat-muted { margin: 0; font-size: 0.72rem; color: var(--muted); }
+.chat-unmute {
+  margin: 2px 2px 0 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  cursor: pointer;
+}
 .chat-msg.is-me strong { color: var(--gold); }
 .chat-msg.is-me span { color: var(--gold-bright); }
 .chat-empty { margin: 4px 0; color: var(--muted); font-size: 0.76rem; line-height: 1.4; }

@@ -6,6 +6,7 @@ import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
 import { sound } from '../lib/sound.js'
 import { fullscreenButtonHTML } from './fullscreen.js'
+import { mutes } from '../lib/mute.js'
 
 const RESULT_LABEL = {
   win: 'Wins',
@@ -252,13 +253,25 @@ export function mountTable(root, ctx) {
 
   function chatPanel() {
     const myLogin = me()?.login ?? ''
-    const messages = view.chat ?? []
+    const messages = visibleChat()
     const latest = messages[messages.length - 1]
+    // Another player's name is a button: tapping it mutes them in this browser.
+    const name = (login) => login === myLogin
+      ? `<strong>${esc(login)}</strong>`
+      : `<strong><button type="button" class="chat-name" data-mute="${esc(login)}"
+          title="Mute ${esc(login)}" aria-label="Mute ${esc(login)}">${esc(login)}</button></strong>`
     const rows = messages.length
       ? messages.map((message) => `<p class="chat-msg${message.login === myLogin ? ' is-me' : ''}">
-          <strong>${esc(message.login)}</strong><span>${esc(message.body)}</span>
+          ${name(message.login)}<span>${esc(message.body)}</span>
         </p>`).join('')
-      : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this.</p>'
+      : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this. Tap a name to mute that player.</p>'
+    const mutedHere = mutes.list().filter((login) => (view.chat ?? []).some((m) => m.login.toLowerCase() === login))
+    const mutedRow = mutedHere.length
+      ? `<p class="chat-muted">Muted: ${mutedHere.map((login) => {
+          const shown = (view.chat ?? []).find((m) => m.login.toLowerCase() === login)?.login ?? login
+          return `<button type="button" class="chat-unmute" data-unmute="${esc(login)}" aria-label="Unmute ${esc(shown)}">${esc(shown)} ✕</button>`
+        }).join(' ')}</p>`
+      : ''
     // Outside full screen the chat is always open, so the title is plain text.
     // The button only exists in theatre mode, where the bubble folds away.
     return `<article class="panel chat-panel ${chatOpen ? 'is-open' : ''} ${chatNews ? 'has-news' : ''}" data-chat-panel>
@@ -272,6 +285,7 @@ export function mountTable(root, ctx) {
       ${latest ? `<p class="chat-peek">${esc(latest.login)}: ${esc(latest.body)}</p>` : ''}
       <div class="chat-body">
         <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>
+        ${mutedRow}
         <form class="chat-form" data-chat-form>
           <input type="text" name="message" maxlength="${CHAT_MAX}" value="${esc(chatDraft)}"
             placeholder="Say something…" autocomplete="off" aria-label="Message the table" />
@@ -301,7 +315,7 @@ export function mountTable(root, ctx) {
     if (chatOpen) {
       chatNews = false
       chatUnread = 0
-      chatSeen = view?.chat?.at(-1)?.id ?? chatSeen
+      chatSeen = visibleChat().at(-1)?.id ?? chatSeen
     }
     const panel = root.querySelector('[data-chat-panel]')
     if (!panel) return
@@ -329,7 +343,18 @@ export function mountTable(root, ctx) {
   }
 
   /** The room repaints every two seconds, so the draft and the caret outlive it. */
+  /** The chat minus anyone this browser has muted. */
+  function visibleChat() {
+    return (view?.chat ?? []).filter((message) => !mutes.has(message.login))
+  }
+
   function wireChat(root, focus) {
+    root.querySelectorAll('[data-mute]').forEach((button) => {
+      button.addEventListener('click', () => { mutes.mute(button.dataset.mute); patchChat() })
+    })
+    root.querySelectorAll('[data-unmute]').forEach((button) => {
+      button.addEventListener('click', () => { mutes.unmute(button.dataset.unmute); patchChat() })
+    })
     const form = root.querySelector('[data-chat-form]')
     if (!form) return
     const input = form.querySelector('input')
@@ -431,7 +456,8 @@ export function mountTable(root, ctx) {
 
     // Chat bookkeeping runs before the paint keys: a line that lands while the
     // felt is unchanged still has to raise the bubble and its count.
-    const messages = view.chat ?? []
+    // Muted players' lines never raise the bubble or the unread count.
+    const messages = visibleChat()
     const latestChat = messages.at(-1)
     if (latestChat?.id && latestChat.id !== chatSeen) {
       if (chatPrimed && !chatOpen) {
