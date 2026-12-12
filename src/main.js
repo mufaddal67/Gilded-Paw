@@ -114,21 +114,44 @@ let pushTimer = 0
 let pushingChips = false
 let pendingPush = false
 
+// Chips the player won or lost here that the server has not confirmed yet.
+// While this is set, a session refresh must not paint the server's (older)
+// count over the header: that used to drop the number back to the stale value
+// until the next push landed, and could even push the stale value back up.
+const localChipsAhead = () => pendingPush || pushingChips
+
 async function pushChipsNow() {
-  if (!session.signedIn || !session.user || pushingChips) return
+  if (!session.signedIn || !session.user) return
+  if (pushingChips) {
+    // A push is already out; send the newer balance as soon as it answers.
+    pendingPush = true
+    return
+  }
   pushingChips = true
+  pendingPush = false
+  let failed = false
+  const sent = wallet.balance
   try {
-    const data = await api('/api/me/chips', { method: 'POST', body: { chips: wallet.balance } })
+    const data = await api('/api/me/chips', { method: 'POST', body: { chips: sent } })
     if (data?.user) {
-      session.user.chips = data.user.chips
-      session.emit()
-      pendingPush = false
+      // Keep the session in step with the stack the player can see right now,
+      // even if more chips moved while this request was out.
+      session.user.chips = wallet.balance === sent ? data.user.chips : wallet.balance
     }
   } catch {
-    /* offline or rejected; the next sync will retry */
+    failed = true // offline or rejected; the next change, route or unload retries
   } finally {
     pushingChips = false
   }
+  if (failed) {
+    pendingPush = true
+  } else if (pendingPush && wallet.balance !== sent) {
+    clearTimeout(pushTimer)
+    pushTimer = setTimeout(() => { pushChipsNow() }, 150)
+  } else {
+    pendingPush = false
+  }
+  session.emit()
 }
 
 function schedulePushChips() {
@@ -141,7 +164,6 @@ async function flushPendingPush() {
   if (!pendingPush) return
   clearTimeout(pushTimer)
   await pushChipsNow()
-  pendingPush = false
 }
 
 let shownBalance = null
@@ -164,7 +186,10 @@ function tallyWallet(to) {
   walletValue.classList.add(delta > 0 ? 'is-gaining' : 'is-losing')
 
   const started = performance.now()
-  const span = Math.min(1100, Math.max(400, Math.abs(delta) * 1.3))
+  // Short and front-loaded: the count should read as the new balance almost
+  // at once. The old 400–1,100 ms walk left the header visibly behind the
+  // table after every win or bet.
+  const span = Math.min(320, Math.max(160, Math.abs(delta) * 0.4))
 
   const step = (now) => {
     const t = Math.min(1, (now - started) / span)
@@ -332,6 +357,9 @@ accountButton.addEventListener('click', () => navigate(session.user ? 'account' 
 function onSessionChange() {
   paintAccount()
   if (session.signedIn && session.user) {
+    // Same player with unsent local chips: the header already shows the truth,
+    // so leave it alone and let the push catch the server up.
+    if (wallet.name === session.user.login && localChipsAhead()) return
     wallet.signIn(session.user.login, session.user.chips)
   }
 }

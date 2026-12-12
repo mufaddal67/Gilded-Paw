@@ -21,6 +21,20 @@ update; the commit for it is linked by message in the history.
   hand. The 45-second clock stands every open hand at once instead of one per
   timeout. (`server/blackjack.js`, `server/app.js`, `src/ui/table.js`,
   `test/blackjack-split.test.js`)
+- Players can change and reset their passwords. The account screen gains a
+  **Security** row: **Change password** asks for the current one, needs 8+
+  characters, and signs out every other device while keeping this one in;
+  **New recovery code** cancels the old code. Because the room has no email,
+  every new account is shown a one-time 16-character recovery code before it
+  reaches the friends screen, and **Forgot your password?** on sign-in takes
+  username + code + new password, then shows a replacement code (each code
+  works once). Wrong login and wrong code give the same answer, and resets
+  share the 12-tries-per-10-minutes throttle. Accounts made before this have
+  no code yet: sign in and make one, or the keeper (`mufaddal`) can issue one
+  from **Let a player back in**. Codes are stored as SHA-256 in a new
+  `recovery_codes` table, created on first use (`server/app.js`,
+  `server/schema.js`, `src/lib/session.js`, `src/ui/account.js`,
+  `src/style.css`).
 - Online blackjack counts an ace as eleven again. `cardValue` scored rank 14
   (the server's ace) as a ten, so an ace never turned soft, A-K read 20, no
   natural ever paid 3:2 and the dealer never had one; `handValue` already knew
@@ -50,7 +64,14 @@ update; the commit for it is linked by message in the history.
   on an in-memory SQLite. The poker suites also play several hundred random
   hands each and fail on a stall or on a chip that appears or vanishes; that
   is how the five fixes above were found (`test/`, `package.json`).
-
+- The chip count in the header keeps up with the table: a win or a bet now
+  reads as the new balance in 160–320 ms instead of a 400–1,100 ms count-up,
+  and the 12-second account refresh no longer paints the server's older count
+  over chips that were still being saved (the header used to dip back, then
+  catch up, and the stale value could even be pushed back up). A push that
+  lands while another is in flight now follows it 150 ms later instead of being
+  dropped, and the open chip cage's balance updates live. (`src/main.js`,
+  `src/ui/cage.js`)
 - The room now asks to be installed: a **Keep the room in your pocket** card at
   the top of the lobby, a footer **Add to Home Screen** link, Chrome's own
   install dialog behind the button, and Share → Add to Home Screen steps for
