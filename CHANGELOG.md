@@ -9,6 +9,22 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The phone action bar docks to the bottom of the screen. Deal, Hit, Fold,
+  Call and Raise used to sit under a 640 px felt, so on an 844 px phone you
+  scrolled for every decision. The table header also shrinks to one row on
+  phones (title, full screen, leave), opponents' face-down cards drop to 34 px
+  and the poker bar keeps only what you press: three buttons, the slider, and
+  two rows of shortcuts, about half its old height (`src/style.css`).
+- A new look: walnut room, oxblood lacquer and gold leaf. The lobby opens on a
+  painted sign with a sign-writer's double pinstripe, the tables are listed
+  as rows with a swatch of their own felt, buttons press down instead of
+  floating, and the header nav is tabs underlined in gold. Type is Gloock for
+  names and headings and Hanken Grotesk for everything else, replacing
+  Fraunces and Inter; tracked all-caps labels are gone everywhere in favour of
+  sentence case. The plum palette was remapped to warm tones in one pass, so
+  online, friends, account and the cage follow without markup changes
+  (`src/style.css`, `src/ui/lobby.js`, `src/main.js`).
+
 - Online blackjack can double down and split. Double takes one card for a
   second bet on any first two cards (after a split too); a pair splits into up
   to four hands, each played in turn, and split aces take one card each. The
