@@ -65,6 +65,14 @@ const STATEMENTS = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS table_messages_table ON table_messages (table_id, created_at)`,
+  // One live recovery code per player, stored as a SHA-256 of the code. Its
+  // own table rather than a users column, because SQLite has no
+  // ADD COLUMN IF NOT EXISTS and the schema must stay rerunnable.
+  `CREATE TABLE IF NOT EXISTS recovery_codes (
+    user_id TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
 ]
 
 // One promise per adapter: a process that talks to two databases (the test

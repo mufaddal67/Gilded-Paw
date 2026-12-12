@@ -1664,6 +1664,26 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 }
 .account-switch button:hover { background: rgba(231, 195, 116, 0.18); border-color: rgba(231, 195, 116, 0.55); }
 .account-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 14px; }
+.account-security { margin: 6px 0 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.account-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.btn.small { padding: 7px 14px; font-size: 0.82rem; }
+.account-panel { margin: 14px 0 6px; }
+.account-panel .btn { align-self: flex-start; }
+.account-security .form-notice { margin: 12px 0 0; }
+.recovery-code {
+  margin: 18px 0 4px;
+  padding: 16px 12px;
+  border: 1px dashed rgba(231, 195, 116, 0.55);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--gold-bright);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(1rem, 4.4vw, 1.3rem);
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
 
 /* friends + online */
 

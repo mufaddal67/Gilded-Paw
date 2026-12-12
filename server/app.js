@@ -13,6 +13,8 @@ const START_CHIPS = 1000
 const LOGIN_RE = /^[A-Za-z0-9_.-]{3,18}$/
 const PASSWORD_MIN = 8
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const RECOVERY_LENGTH = 16
+const ADMIN_LOGIN = 'mufaddal'
 const PRESENCE_MS = 30_000
 const PRESENCE_WRITE_MS = 10_000
 const TABLE_TTL = 6 * 60 * 60 * 1000
@@ -84,6 +86,29 @@ function readCookie(request, name) {
 function sessionCookie(request, token, maxAgeSeconds) {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`
+}
+
+/** A random code from CODE_ALPHABET, rejection-sampled so no letter is favoured. */
+function randomCode(length) {
+  let out = ''
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < 256 - (256 % CODE_ALPHABET.length)) out += CODE_ALPHABET[byte % CODE_ALPHABET.length]
+      if (out.length === length) break
+    }
+  }
+  return out
+}
+
+/** Upper-cases and strips dashes/spaces, so "abcd-efgh ..." matches what was shown. */
+const normalizeRecovery = (value) => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+/** Shown as four groups of four: ABCD-EFGH-JKLM-NPQR. */
+const formatRecovery = (code) => code.match(/.{1,4}/g).join('-')
+
+function checkNewPassword(password, field = 'password') {
+  if (password.length < PASSWORD_MIN) throw bad(`Passwords need at least ${PASSWORD_MIN} characters.`, field)
+  if (password.length > 200) throw bad('That password is too long.', field)
 }
 
 const publicUser = (row) => ({ id: row.id, login: row.login, chips: row.chips })
@@ -159,10 +184,7 @@ export function createApp({ db }) {
     if (!LOGIN_RE.test(login)) {
       throw bad('Usernames are 3–18 letters, numbers, dots, dashes or underscores.', 'login')
     }
-    if (password.length < PASSWORD_MIN) {
-      throw bad(`Passwords need at least ${PASSWORD_MIN} characters.`, 'password')
-    }
-    if (password.length > 200) throw bad('That password is too long.', 'password')
+    checkNewPassword(password)
     if (await findUserByLogin(login)) {
       throw bad(`The username “${login}” is already taken. Pick another one.`, 'login')
     }
@@ -175,7 +197,10 @@ export function createApp({ db }) {
       [id, login, login.toLowerCase(), await hashPassword(password, salt), salt, START_CHIPS, now, now],
     )
     const session = await newSession(request, id)
-    return json(201, { user: { id, login, chips: START_CHIPS } }, { 'set-cookie': session.cookie })
+    // Every new account gets a recovery code at once: there is no email, so
+    // this is the only way back in if the password is forgotten.
+    const recoveryCode = await issueRecoveryCode(id)
+    return json(201, { user: { id, login, chips: START_CHIPS }, recoveryCode }, { 'set-cookie': session.cookie })
   }
 
   async function login(request, body) {
@@ -198,6 +223,81 @@ export function createApp({ db }) {
     return json(200, { ok: true }, { 'set-cookie': sessionCookie(request, '', 0) })
   }
 
+  // ---- passwords ----------------------------------------------------------
+
+  /** Replaces the player's recovery code and returns the new one, formatted. */
+  async function issueRecoveryCode(userId) {
+    const code = randomCode(RECOVERY_LENGTH)
+    await db.run('DELETE FROM recovery_codes WHERE user_id = ?', [userId])
+    await db.run('INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)', [
+      userId,
+      await sha256Hex(code),
+      Date.now(),
+    ])
+    return formatRecovery(code)
+  }
+
+  /** New salt and hash, and every existing session for the player is signed out. */
+  async function setPassword(userId, password) {
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
+    await db.run('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?', [await hashPassword(password, salt), salt, userId])
+    await db.run('DELETE FROM sessions WHERE user_id = ?', [userId])
+  }
+
+  async function changePassword(request, body) {
+    const user = await requireUser(request)
+    const current = String(body.current ?? '')
+    const next = String(body.password ?? '')
+    throttle(`password|${user.id}|${clientIp(request)}`)
+    const check = await hashPassword(current, user.salt)
+    if (!sameSecret(check, user.pass_hash)) throw bad('That is not your current password.', 'current')
+    checkNewPassword(next)
+    if (current === next) throw bad('Pick a password different from the one you have now.', 'password')
+    await setPassword(user.id, next)
+    // Other devices are signed out; this one gets a fresh session.
+    const session = await newSession(request, user.id)
+    return json(200, { ok: true }, { 'set-cookie': session.cookie })
+  }
+
+  async function newRecoveryCode(request, body) {
+    const user = await requireUser(request)
+    throttle(`password|${user.id}|${clientIp(request)}`)
+    const check = await hashPassword(String(body.current ?? ''), user.salt)
+    if (!sameSecret(check, user.pass_hash)) throw bad('That is not your current password.', 'current')
+    return json(200, { recoveryCode: await issueRecoveryCode(user.id) })
+  }
+
+  async function resetPassword(request, body) {
+    const loginName = String(body.login ?? '').trim()
+    const code = normalizeRecovery(body.code)
+    const next = String(body.password ?? '')
+    throttle(`reset|${loginName.toLowerCase()}|${clientIp(request)}`)
+    const row = await findUserByLogin(loginName)
+    const stored = row ? await db.first('SELECT code_hash FROM recovery_codes WHERE user_id = ?', [row.id]) : null
+    // One message for "no such player", "no code" and "wrong code", so the
+    // form cannot be used to find out which logins exist.
+    if (!stored || code.length !== RECOVERY_LENGTH || !sameSecret(await sha256Hex(code), stored.code_hash)) {
+      throw bad('That username and recovery code do not match.', 'code')
+    }
+    checkNewPassword(next)
+    await setPassword(row.id, next)
+    // A code works once; a fresh one comes back so the player is never left without one.
+    const recoveryCode = await issueRecoveryCode(row.id)
+    const session = await newSession(request, row.id)
+    await db.run('UPDATE users SET last_seen = ? WHERE id = ?', [Date.now(), row.id])
+    return json(200, { user: publicUser(row), recoveryCode }, { 'set-cookie': session.cookie })
+  }
+
+  /** The keeper's way to let back in a player who lost both password and code. */
+  async function adminRecoveryCode(request, body) {
+    const user = await requireUser(request)
+    if (user.login !== ADMIN_LOGIN) throw new HttpError(403, 'That button is not for you.')
+    const login = String(body?.login ?? '').trim().replace(/^@+/, '')
+    const target = login ? await findUserByLogin(login) : null
+    if (!target) throw notFound(`No player goes by “${login}”.`)
+    return json(200, { login: target.login, recoveryCode: await issueRecoveryCode(target.id) })
+  }
+
   // ---- friends ------------------------------------------------------------
 
   async function setChips(request, body) {
@@ -209,7 +309,7 @@ export function createApp({ db }) {
 
   async function grantChips(request, body) {
     const user = await requireUser(request)
-    if (user.login !== 'mufaddal') throw new HttpError(403, 'That button is not for you.')
+    if (user.login !== ADMIN_LOGIN) throw new HttpError(403, 'That button is not for you.')
     const amount = Math.max(0, Math.round(Number(body?.amount) || 0))
     if (amount <= 0) throw bad('Pick an amount first.')
     // Blank username tops up the admin's own stack; a username pays that
@@ -808,6 +908,10 @@ export function createApp({ db }) {
     if (method === 'POST' && path === '/api/auth/signup') return signup(request, await readBody(request))
     if (method === 'POST' && path === '/api/auth/login') return login(request, await readBody(request))
     if (method === 'POST' && path === '/api/auth/logout') return logout(request)
+    if (method === 'POST' && path === '/api/auth/password') return changePassword(request, await readBody(request))
+    if (method === 'POST' && path === '/api/auth/recovery') return newRecoveryCode(request, await readBody(request))
+    if (method === 'POST' && path === '/api/auth/reset') return resetPassword(request, await readBody(request))
+    if (method === 'POST' && path === '/api/admin/recovery') return adminRecoveryCode(request, await readBody(request))
     if (method === 'GET' && path === '/api/me') return me(request)
     if (method === 'GET' && path === '/api/me/chips') return myChips(request)
     if (method === 'POST' && path === '/api/me/chips') return setChips(request, await readBody(request))

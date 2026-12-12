@@ -74,8 +74,28 @@ export const session = {
     return this.user
   },
 
+  /** Returns the account's first recovery code, to show the player once. */
   async signup(login, password) {
-    this.apply(await api('/api/auth/signup', { method: 'POST', body: { login, password } }))
+    const data = await api('/api/auth/signup', { method: 'POST', body: { login, password } })
+    this.apply(data)
+    return data.recoveryCode ?? null
+  },
+
+  /** Signs in with a recovery code and a new password; returns the replacement code. */
+  async resetPassword(login, code, password) {
+    const data = await api('/api/auth/reset', { method: 'POST', body: { login, code, password } })
+    await this.refresh()
+    return data.recoveryCode ?? null
+  },
+
+  /** Other devices are signed out; this one keeps a fresh session. */
+  async changePassword(current, password) {
+    await api('/api/auth/password', { method: 'POST', body: { current, password } })
+  },
+
+  async newRecoveryCode(current) {
+    const data = await api('/api/auth/recovery', { method: 'POST', body: { current } })
+    return data.recoveryCode
   },
 
   async login(login, password) {
