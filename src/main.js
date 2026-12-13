@@ -16,6 +16,7 @@ import { mountTable } from './ui/table.js'
 import { exitFullscreen, installFullscreen, restoreFullscreen } from './ui/fullscreen.js'
 import { loadAdsense } from './lib/adsense.js'
 import { attachInstallLink } from './ui/install.js'
+import { createPurse } from './ui/purse.js'
 
 const app = document.querySelector('#app')
 
@@ -233,9 +234,12 @@ let shownBalance = null
 let tallyFrame = 0
 const quietMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+const purse = createPurse(app, view)
+
 function settleWallet(value) {
   shownBalance = value
   walletValue.textContent = fmt(value)
+  purse.show(value)
 }
 
 // Walk the header counter from the old balance to the new one, so a win piles
@@ -260,6 +264,7 @@ function tallyWallet(to) {
     if (t < 1) {
       shownBalance = Math.round(from + delta * eased)
       walletValue.textContent = fmt(shownBalance)
+      purse.show(shownBalance, false)
       tallyFrame = requestAnimationFrame(step)
       return
     }

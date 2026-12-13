@@ -2140,6 +2140,33 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
    translucent corner bubble until it is tapped or a message arrives. */
 
 body.is-theater { overflow: hidden; }
+/* The purse: your balance as a pile with the count on top, parked on the
+   left just above the action bar (src/ui/purse.js sets --purse-bottom). It
+   only exists in full screen, where the top bar and its counter are hidden;
+   the in-header chip counter goes too so the number shows once. */
+.purse { display: none; }
+body.is-theater .purse {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  bottom: var(--purse-bottom, 120px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 58px;
+  padding: 6px 9px 8px;
+  border: 1px solid rgba(224, 178, 90, 0.35);
+  border-radius: 12px;
+  background: rgba(21, 17, 13, 0.78);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.purse-value { color: var(--gold-bright); font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.purse-pile { display: flex; justify-content: center; min-height: 14px; }
+body.is-theater .game-head-side .chip-counter { display: none; }
+
 body.is-theater .topbar,
 body.is-theater .footer { display: none; }
 body.is-theater #app { min-height: 100dvh; }
@@ -2497,7 +2524,7 @@ body.is-theater .fs-btn {
   max-width: min(92vw, 460px);
   padding: 10px 16px;
   border-radius: 12px;
-  background: rgba(18, 11, 18, 0.94);
+  background: rgba(18, 15, 13, 0.94);
   border: 1px solid rgba(214, 178, 94, 0.5);
   color: #f3e7c9;
   font-size: 14px;
@@ -2530,7 +2557,7 @@ body.is-theater .fs-btn {
 .hh-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .hh-hand { padding-top: 10px; border-top: 1px solid var(--line); }
 .hh-summary { margin: 0 0 6px; font-size: 0.82rem; color: var(--cream); line-height: 1.35; }
-.hh-no { margin-right: 6px; color: var(--gold-deep); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.hh-no { margin-right: 6px; color: var(--gold-deep); font-size: 0.78rem; }
 .hh-board { margin: 0 0 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .hh-label { margin-right: 6px; color: var(--muted); font-size: 0.72rem; }
 .hh-seats { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
@@ -2546,7 +2573,7 @@ body.is-theater .fs-btn {
   padding: 1px 4px;
   border-radius: 4px;
   background: #f6efe0;
-  color: #1b1418;
+  color: #1b1713;
   font-size: 0.74rem;
   font-weight: 700;
   text-align: center;

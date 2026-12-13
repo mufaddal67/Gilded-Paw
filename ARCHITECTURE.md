@@ -39,6 +39,7 @@ src/ui/               one mountable screen per table, plus chrome
   broke.js            shared short-stack panel
   dom.js              cardHTML, chipsHTML, bet controls, esc/fmt
   fullscreen.js       theatre mode: body class + native fullscreen button
+  purse.js            balance chip pile shown only in theatre mode
   characters.js       the animal avatars
   celebrate.js        confetti + horn
   sfx.js              deal sounds, timed to each card's animation
@@ -100,7 +101,8 @@ mounts. The player's choice lives in `localStorage` under
 preference, so the next table and a reload reopen the same way. Only tapping the
 button off, or leaving native fullscreen, forgets it.
 
-Under `body.is-theater`: `.topbar` and `.footer` hide, the felt takes the
+Under `body.is-theater`: `.topbar` and `.footer` hide (so `src/ui/purse.js`
+shows the balance as a chip pile on the left, just above the action bar), the felt takes the
 viewport, the action zone docks at the bottom, and the online table drops its
 invite and rules panels and pins the chat to the top-right corner as a
 translucent bubble — solid only while it is open or a message is waiting.

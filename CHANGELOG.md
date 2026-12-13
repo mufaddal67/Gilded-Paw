@@ -9,6 +9,13 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Your balance stays on screen in full screen. Theatre mode hides the top bar,
+  which was the only place the count lived, so on a phone you played without
+  knowing your stack. Now a small chip pile with the number above it sits on
+  the left, 10 px above the action bar, following the bar as it grows and
+  shrinks. It mirrors the header counter, so the two never disagree, and the
+  in-header chip counter hides in full screen so the number shows once
+  (`src/ui/purse.js`, `src/main.js`, `src/style.css`).
 - The phone action bar docks to the bottom of the screen. Deal, Hit, Fold,
   Call and Raise used to sit under a 640 px felt, so on an 844 px phone you
   scrolled for every decision. The table header also shrinks to one row on
