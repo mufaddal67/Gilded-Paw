@@ -9,6 +9,15 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Players whose accounts predate recovery codes now get their own code in a
+  one-time pop-up the next time they are signed in, so they are not left
+  relying on the keeper while new players got a code at signup. `GET /api/me`
+  reports `needsRecoveryCode`, and `POST /api/me/first-recovery` hands out a
+  code only while the account has none (`ON CONFLICT DO NOTHING`, so two tabs
+  get one winner and the other is told it was already shown). Replacing a code
+  afterwards still needs the password. The pop-up has no close button: it
+  leaves on **I have saved it** (`server/app.js`, `src/lib/session.js`,
+  `src/ui/recovery-popup.js`, `src/main.js`, `src/style.css`).
 - The bots talk back when a hand ends. Baroness Vega, Otto Otter, Rusty Fox
   and Vesper each have their own pool of lighthearted lines (10 to 12 for a win
   and for a loss, plus extras for big pots of 300+ in Hold'em or 200+ elsewhere,

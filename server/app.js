@@ -312,6 +312,25 @@ export function createApp({ db }) {
     return json(200, { user: publicUser(row), recoveryCode }, { 'set-cookie': session.cookie })
   }
 
+  /**
+   * The one-time code for an account made before recovery codes existed. Only
+   * works while the player has no code at all, so it cannot be used to replace
+   * one: that takes the password (newRecoveryCode). Two tabs racing here get
+   * one winner; the loser is told the code was already shown.
+   */
+  async function firstRecoveryCode(request) {
+    const user = await requireUser(request)
+    const code = randomCode(RECOVERY_LENGTH)
+    const codeHash = await sha256Hex(code)
+    await db.run(
+      'INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING',
+      [user.id, codeHash, Date.now()],
+    )
+    const stored = await db.first('SELECT code_hash FROM recovery_codes WHERE user_id = ?', [user.id])
+    if (stored?.code_hash !== codeHash) throw new HttpError(409, 'Your recovery code was already shown.')
+    return json(200, { recoveryCode: formatRecovery(code) })
+  }
+
   /** The keeper's way to let back in a player who lost both password and code. */
   async function adminRecoveryCode(request, body) {
     const user = await requireUser(request)
@@ -423,8 +442,12 @@ export function createApp({ db }) {
       [user.id, Date.now() - TABLE_TTL],
     )
     const now = Date.now()
+    const hasCode = await db.first('SELECT 1 AS yes FROM recovery_codes WHERE user_id = ?', [user.id])
     return json(200, {
       user: publicUser(user),
+      // Accounts made before recovery codes existed have none; the client
+      // pops up a one-time code for them (see firstRecoveryCode).
+      needsRecoveryCode: !hasCode,
       friends: friends.map((f) => ({ id: f.id, login: f.login, chips: f.chips, online: now - f.last_seen < 60_000 })),
       incoming: incoming.map((f) => ({ id: f.id, login: f.login, at: f.created_at })),
       outgoing: outgoing.map((f) => ({ id: f.id, login: f.login, at: f.created_at })),
@@ -1000,6 +1023,7 @@ export function createApp({ db }) {
     if (method === 'POST' && path === '/api/auth/password') return changePassword(request, await readBody(request))
     if (method === 'POST' && path === '/api/auth/recovery') return newRecoveryCode(request, await readBody(request))
     if (method === 'POST' && path === '/api/auth/reset') return resetPassword(request, await readBody(request))
+    if (method === 'POST' && path === '/api/me/first-recovery') return firstRecoveryCode(request)
     if (method === 'POST' && path === '/api/admin/recovery') return adminRecoveryCode(request, await readBody(request))
     if (method === 'GET' && path === '/api/me') return me(request)
     if (method === 'GET' && path === '/api/me/chips') return myChips(request)
