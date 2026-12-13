@@ -429,3 +429,106 @@ export function voiceFor(botId) {
   if (!voices.has(botId)) voices.set(botId, createBanter(botId))
   return voices.get(botId)
 }
+
+/* ------------------------------------------------------------ table talk */
+// Lines the Hold'em bots say to each other. Every entry is a two-line
+// exchange so the reply always answers the line before it.
+//
+//   beats[winner]   the winner teases the other bot, who answers
+//   grumble[loser]  the loser mutters at the winner after you also lost
+//   smallTalk       idle chatter between hands, [opener, reply] with who opens
+
+export const TABLE_TALK = {
+  beats: {
+    vega: [
+      ['Otto, darling, that was adorable. Truly.', 'I am going to pretend you said that nicely.'],
+      ['Thank you for the shells, Otto. They match my pearls.', 'Those were my good shells!'],
+      ['Another lesson for the otter. You are welcome.', 'I learned nothing and I want a snack.'],
+      ['Do try to keep up, little one.', 'I am keeping up! I am just keeping up poorer.'],
+      ['Otto, you called with THAT?', 'It looked friendly!'],
+      ['Mine, Otto. As is customary.', 'One day, Baroness. One day.'],
+      ['Shall I teach you poker, Otto? I charge by the hand.', 'You already are charging me.'],
+      ['Splash all you like, the pot is still mine.', 'Splash.'],
+    ],
+    otto: [
+      ['Hehe. Sorry Baroness!', 'You are not sorry. You are giggling.'],
+      ['Look Vega, I won a thing!', 'Yes, yes. Do not wave it around, it is vulgar.'],
+      ['Your chips are very shiny up close.', 'Enjoy them. They are on loan.'],
+      ['Otter one, Baroness zero!', 'We are not keeping score, Otto. I am. Privately.'],
+      ['I had a feeling about that one!', 'You have a feeling about every hand.'],
+      ['Can I keep the monocle too?', 'Touch the monocle and you lose a paw.'],
+      ['River magic, Baroness!', 'There is no such thing as river magic.'],
+      ['Wheee, that was a big one.', 'I shall be speaking to my accountant.'],
+    ],
+  },
+  grumble: {
+    vega: [
+      'Otto, stop humming over my chips.',
+      'Lucky. Grotesquely lucky.',
+      'Enjoy it, Otto. Revenge is a dish I serve with silver.',
+      'I am filing a complaint with the cat.',
+    ],
+    otto: [
+      'Aw, Vega always gets the good cards.',
+      'Baroness, can I borrow a chip? No? Okay.',
+      'I am going to sulk in the water now.',
+      'That was my lunch money, Vega!',
+    ],
+  },
+  smallTalk: [
+    ['otto', 'Vega, do you ever just float?', 'I do not float, Otto. I glide.'],
+    ['vega', 'Otto, you have kelp in your fur again.', 'It is for later.'],
+    ['otto', 'Who wants half a clam?', 'Nobody wants half a clam, Otto.'],
+    ['vega', 'This felt is a dreadful shade of green.', 'I like it! It looks like a pond.'],
+    ['otto', 'I brought snacks for everyone!', 'They are wet, Otto. Why are they wet?'],
+    ['vega', 'One day I shall buy this entire casino.', 'Can I live in the fountain?'],
+    ['otto', 'Is the cat watching us? I feel watched.', 'The cat is always watching, darling.'],
+    ['vega', 'Otto, sit up straight. We have company.', 'I am an otter. This IS straight.'],
+    ['otto', 'Vega, what does the monocle do?', 'It makes me better than you. Clearly it works.'],
+    ['vega', 'Deal faster. I have a gala at nine.', 'Can I come? I can do a backflip.'],
+    ['otto', 'Good luck everybody!', 'Luck is for otters. I have breeding.'],
+    ['vega', 'Otto, are you counting cards?', 'I am counting fish. Up to four so far.'],
+  ],
+}
+
+/**
+ * A shuffled bag over a list: every entry comes out once before any repeats,
+ * and a fresh bag never opens with the entry that just closed the last one.
+ */
+export function createBag(list, rng = Math.random) {
+  let bag = []
+  let last
+  return () => {
+    if (!list.length) return null
+    if (!bag.length) {
+      bag = shuffled(list, rng)
+      if (bag.length > 1 && bag[bag.length - 1] === last) bag.unshift(bag.pop())
+    }
+    last = bag.pop()
+    return last
+  }
+}
+
+const talkBags = new Map()
+
+function fromBag(key, list) {
+  if (!talkBags.has(key)) talkBags.set(key, createBag(list))
+  return talkBags.get(key)()
+}
+
+/** [tease, reply] for `winner` beating the other bot. */
+export function beatLine(winner) {
+  const list = TABLE_TALK.beats[winner]
+  return list ? fromBag(`beats:${winner}`, list) : null
+}
+
+/** One line for `loser`, muttered at the bot who just beat them. */
+export function grumbleLine(loser) {
+  const list = TABLE_TALK.grumble[loser]
+  return list ? fromBag(`grumble:${loser}`, list) : null
+}
+
+/** [openerId, line, reply] for idle chatter. */
+export function smallTalk() {
+  return fromBag('smallTalk', TABLE_TALK.smallTalk)
+}

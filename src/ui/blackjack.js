@@ -3,6 +3,7 @@ import { ACTION_LABEL, advise } from '../lib/strategy.js'
 import { cardId } from '../lib/cards.js'
 import { avatarHTML } from './characters.js'
 import { voiceFor } from '../lib/banter.js'
+import { speechHTML } from './speech.js'
 import { cardHTML, chipsHTML, esc, fmt } from './dom.js'
 import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
@@ -22,6 +23,7 @@ export function mountBlackjack(root, ctx) {
   let disposed = false
   let bettingOpen = true
   let dealerLine = null
+  let dealerLineAt = 0
 
   function cardFor(card, options = {}) {
     const id = cardId(card)
@@ -43,6 +45,7 @@ export function mountBlackjack(root, ctx) {
       credited = game.round
       if (game.settlement.totalReturn > staked) celebrateWin()
       dealerLine = vesperSays(game.settlement.totalReturn - staked)
+      dealerLineAt = Date.now()
     }
   }
 
@@ -223,10 +226,6 @@ export function mountBlackjack(root, ctx) {
         <p class="muted">This hand: staked ${fmt(staked)} · returned ${fmt(settlement?.totalReturn ?? 0)}${
           settlement?.insuranceStake ? ` · insurance ${settlement.insuranceReturn ? 'paid 2:1' : 'lost'}` : ''
         }</p>
-        ${dealerLine ? `<div class="banter"><p class="banter-line">
-          <span class="banter-face">${avatarHTML('cat', net > 0 ? 'sad' : net < 0 ? 'happy' : 'smug', ['bowtie', 'monocle'])}</span>
-          <span><strong>Vesper</strong> “${esc(dealerLine)}”</span>
-        </p></div>` : ''}
       </div>
       <button class="btn gold" data-act="next">Next hand</button>
     </div>`
@@ -276,7 +275,10 @@ export function mountBlackjack(root, ctx) {
 
         <div class="dealer-zone">
           <div class="dealer-line">
-            <span class="avatar-wrap ${dealerMood}">${avatarHTML('cat', dealerMood, ['bowtie', 'monocle'])}</span>
+            <span class="speaker">
+              ${speechHTML(dealerLine, dealerLineAt)}
+              <span class="avatar-wrap ${dealerMood}">${avatarHTML('cat', dealerMood, ['bowtie', 'monocle'])}</span>
+            </span>
             <div class="dealer-id"><strong>Vesper</strong><span>The house</span></div>
             ${dealerLabel ? `<span class="total-pill">${dealerLabel}</span>` : ''}
           </div>

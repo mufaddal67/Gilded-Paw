@@ -5,7 +5,8 @@ import {
 import { cardId, pluralRank, rankName } from '../lib/cards.js'
 import { evaluateBest } from '../lib/evaluator.js'
 import { avatarHTML } from './characters.js'
-import { voiceFor } from '../lib/banter.js'
+import { beatLine, grumbleLine, smallTalk, voiceFor } from '../lib/banter.js'
+import { speechHTML } from './speech.js'
 import { betControlsHTML, cardHTML, chipsHTML, esc, fmt, wireBetControls } from './dom.js'
 import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
@@ -19,6 +20,10 @@ const ACCESSORIES = { stag: ['bowtie'], fox: ['monocle', 'flower'], otter: ['sha
 const VOICES = { vega: 'vega', otto: 'otto' }
 // A pot is worth a fuss once it is 15 big blinds or someone shoved.
 const BIG_POT = 300
+// Gap between one bot's line and the other's answer, and the odds of a bit
+// of idle chatter when a new hand is dealt.
+const REPLY_GAP = 1700
+const SMALL_TALK_ODDS = 0.3
 
 function preflopLabel(cards) {
   if (cards.length < 2) return 'Waiting'
@@ -41,6 +46,8 @@ export function mountHoldem(root, ctx) {
   let dealCursor = 0
   let celebrated = -1
   let bantered = -1
+  const speechTimers = new Set()
+  let chatterUntil = 0
   const MIN_STACK = BIG_BLIND
   let broke = ctx.wallet.balance < MIN_STACK
 
@@ -104,7 +111,7 @@ export function mountHoldem(root, ctx) {
       tags.push(`<span class="tag">${esc(evaluateBest([...seat.cards, ...game.board]).detail)}</span>`)
     }
 
-    return `<div class="seat ${POSITIONS[index]} ${isTurn ? 'is-turn' : ''} ${seat.folded ? 'is-folded' : ''}">
+    return `<div class="seat ${POSITIONS[index]} ${isTurn ? 'is-turn' : ''} ${seat.folded ? 'is-folded' : ''}" data-seat="${index}">
       <div class="seat-top">
         <span class="avatar-wrap ${seat.mood}">${avatarHTML(seat.avatar, seat.mood, ACCESSORIES[seat.avatar])}</span>
         <div class="seat-id">
@@ -112,6 +119,7 @@ export function mountHoldem(root, ctx) {
           <span>${fmt(seat.stack)} chips</span>
         </div>
         ${game.button === index ? '<span class="dealer-btn" title="Dealer button">D</span>' : ''}
+        ${seat.isYou ? '' : speechHTML(seat.line, seat.lineAt)}
       </div>
       <div class="seat-cards">${cards}</div>
       <div class="seat-foot">
@@ -119,7 +127,6 @@ export function mountHoldem(root, ctx) {
         ${tags.length ? `<span class="tag-row">${tags.join('')}</span>` : ''}
         ${hand && hand.won > 0 ? `<span class="tag win">+${fmt(hand.won)}</span>` : ''}
       </div>
-      ${seat.line && !game.result ? `<p class="bubble">“${esc(seat.line)}”</p>` : ''}
     </div>`
   }
 
@@ -148,40 +155,79 @@ export function mountHoldem(root, ctx) {
     return 'You broke even this hand'
   }
 
-  // When a hand ends, each bot that won or lost chips against you gets a line
-  // in its bubble. A bot that only traded chips with the other bot stays quiet,
-  // so nobody says "nice hand" to you for a pot you were not in.
+  // Bots talk in speech bubbles above their avatars. `say` puts a line up
+  // after a delay and repaints just that bubble, so a reply can land a beat
+  // later without re-rendering the table under the player's fingers.
+  function say(index, text, delay = 0) {
+    if (!text) return
+    const id = setTimeout(() => {
+      speechTimers.delete(id)
+      if (disposed) return
+      const seat = game.seats[index]
+      seat.line = text
+      seat.lineAt = Date.now()
+      const top = root.querySelector(`[data-seat="${index}"] .seat-top`)
+      if (!top) return
+      top.querySelector('.speech')?.remove()
+      top.insertAdjacentHTML('beforeend', speechHTML(seat.line, seat.lineAt))
+    }, delay)
+    speechTimers.add(id)
+  }
+
+  function hush() {
+    for (const id of speechTimers) clearTimeout(id)
+    speechTimers.clear()
+    chatterUntil = 0
+    for (const seat of game.seats) seat.line = null
+  }
+
+  // Lines spoken one after another, each answering the last.
+  function exchange(lines, start = 350) {
+    const spoken = lines.filter(([, text]) => text)
+    spoken.forEach(([index, text], k) => say(index, text, start + k * REPLY_GAP))
+    if (spoken.length > 1) chatterUntil = Date.now() + start + spoken.length * REPLY_GAP + 800
+  }
+
+  // When a hand ends: if you won, the bots you beat react to you. If a bot
+  // beat you, it gloats and the other bot may grumble at it. If the bots only
+  // fought each other, the winner teases the loser and the loser answers.
   function banterForHand() {
     if (!game.result || bantered === game.handNo) return
     bantered = game.handNo
     const youNet = handNet(0)
     const shoved = game.seats.some((seat) => seat.allIn)
-    for (let index = 1; index < game.seats.length; index++) {
-      const seat = game.seats[index]
-      seat.line = null
-      const voice = VOICES[seat.id] && voiceFor(VOICES[seat.id])
-      if (!voice) continue
-      const net = handNet(index)
-      let result = null
-      if (net > 0 && youNet < 0) result = 'win'
-      else if (net < 0 && youNet > 0) result = 'lose'
-      if (!result) continue
-      seat.line = voice.react({
-        result,
-        amount: Math.abs(net),
-        big: shoved || Math.abs(net) >= BIG_POT,
-        folded: game.seats[0].folded ? 'you' : seat.folded ? 'bot' : null,
-      })
+    const bots = [1, 2].map((index) => ({ index, seat: game.seats[index], net: handNet(index) }))
+    const react = ({ index, seat, net }, result) => [index, voiceFor(seat.id).react({
+      result,
+      amount: Math.abs(net),
+      big: shoved || Math.abs(net) >= BIG_POT,
+      folded: game.seats[0].folded ? 'you' : seat.folded ? 'bot' : null,
+    })]
+    for (const bot of bots) bot.seat.line = null
+
+    const winner = bots.find((bot) => bot.net > 0)
+    const loser = bots.find((bot) => bot.net < 0)
+    if (youNet > 0) {
+      exchange(bots.filter((bot) => bot.net < 0).map((bot) => react(bot, 'lose')))
+    } else if (youNet < 0 && winner) {
+      const lines = [react(winner, 'win')]
+      if (loser && Math.random() < 0.6) lines.push([loser.index, grumbleLine(loser.seat.id)])
+      exchange(lines)
+    } else if (winner && loser) {
+      const pair = beatLine(winner.seat.id)
+      if (pair) exchange([[winner.index, pair[0]], [loser.index, pair[1]]])
     }
   }
 
-  function banterHTML() {
-    const quotes = game.seats.filter((seat) => !seat.isYou && seat.line)
-    if (!quotes.length) return ''
-    return `<div class="banter">${quotes.map((seat) => `<p class="banter-line">
-      <span class="banter-face">${avatarHTML(seat.avatar, seat.mood, ACCESSORIES[seat.avatar])}</span>
-      <span><strong>${esc(seat.name)}</strong> “${esc(seat.line)}”</span>
-    </p>`).join('')}</div>`
+  function maybeSmallTalk(odds = SMALL_TALK_ODDS) {
+    if (Math.random() >= odds) return
+    const talk = smallTalk()
+    if (!talk) return
+    const [opener, line, reply] = talk
+    const first = game.seats.findIndex((seat) => seat.id === opener)
+    const second = game.seats.findIndex((seat) => !seat.isYou && seat.id !== opener)
+    if (first < 0 || second < 0) return
+    exchange([[first, line], [second, reply]], 500)
   }
 
   function resultPanel() {
@@ -212,7 +258,6 @@ export function mountHoldem(root, ctx) {
         <h2>${netLine(net)}</h2>
         <p class="result-summary">${esc(result.summary)}</p>
         ${sidePots}
-        ${banterHTML()}
         <div class="result-list">${handRows}</div>
       </div>
       <button class="btn gold" id="next-hand">Deal next hand</button>
@@ -387,7 +432,11 @@ export function mountHoldem(root, ctx) {
       const seat = game.seats[index]
       const action = decideBotAction(game, index)
       const kinds = { raise: 'raise', fold: 'fold', check: 'check', call: 'call' }
-      seat.line = lineFor(game, index, kinds[action.type] ?? 'check')
+      // Action quips stay quiet while two bots are mid-conversation.
+      if (Date.now() > chatterUntil) {
+        seat.line = lineFor(game, index, kinds[action.type] ?? 'check')
+        seat.lineAt = Date.now()
+      }
       applyAction(game, index, action)
       if (action.type === 'raise' || action.type === 'call') sound.chip()
       if (game.phase !== 'betting') seat.line = null
@@ -406,11 +455,12 @@ export function mountHoldem(root, ctx) {
     }
     seen = new Set()
     seenBacks = new Set()
-    for (const seat of game.seats) seat.line = null
+    hush()
     startHand(game)
     commitWallet()
     raiseKey = ''
     render()
+    maybeSmallTalk()
   }
 
   if (!broke) {
@@ -418,10 +468,12 @@ export function mountHoldem(root, ctx) {
     commitWallet()
   }
   render()
+  if (!broke) maybeSmallTalk(0.6)
 
   return () => {
     disposed = true
     clearTimeout(timer)
+    hush()
     turnToken++
   }
 }
