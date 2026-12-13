@@ -41,17 +41,15 @@ export function mountLobby(root, ctx) {
 
     <div class="hero">
       <div class="hero-copy">
-        <p class="kicker">Play money only · proper cards · questionable company</p>
-        <h1>The Gilded&nbsp;Paw</h1>
-        <p class="lede">Three tables under one smoky lamp, a cat dealing blackjack like he owns
-        the place, and two regulars who will absolutely take your chips if you let them.
-        Honest shuffles, real hand rankings, payouts that match the odds. No house magic.</p>
+        <h1 class="sign-title">The Gilded&nbsp;Paw</h1>
+        <p class="lede">Three tables under one smoky lamp. A cat deals blackjack like he owns
+        the place, and two regulars will happily take your chips. Honest shuffles, real hand
+        rankings, payouts that match the odds.</p>
         <div class="hero-actions">
           <button class="btn gold big" data-go="blackjack">Deal me in</button>
-          ${daily.canClaim ? `<button class="btn daily-btn" data-cage>Daily drop · +${fmt(daily.reward)}</button>` : ''}
-          <span class="hero-balance"><strong data-hero-balance>${fmt(balance)}</strong> chips in the cage</span>
+          ${daily.canClaim ? `<button class="btn daily-btn" data-cage>Collect daily chips <b>+${fmt(daily.reward)}</b></button>` : ''}
         </div>
-        <p class="fine-print">Chips are virtual. Nothing to buy, nothing to cash out. The cat accepts compliments.</p>
+        <p class="hero-balance">You have <strong data-hero-balance>${fmt(balance)}</strong> chips. They are play money: nothing to buy, nothing to cash out.</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="hero-glow"></div>
@@ -67,27 +65,23 @@ export function mountLobby(root, ctx) {
     </div>
 
     <div class="section-head">
-      <h2>Pick a table</h2>
-      <p>The dealer never sleeps. The cat does, occasionally.</p>
+      <h2>Tonight's tables</h2>
     </div>
 
-    <div class="game-grid">
-      ${GAMES.map((game) => `<article class="game-card">
-        <div class="game-card-top">
-          <p class="kicker">${game.tag}</p>
-          ${gameArt(game.art)}
+    <div class="table-list">
+      ${GAMES.map((game) => `<article class="table-row">
+        <button class="table-swatch" data-go="${game.id}" aria-label="Sit down at ${game.title}" tabindex="-1">${gameArt(game.art)}</button>
+        <div class="table-row-copy">
+          <h3>${game.title}</h3>
+          <p>${game.blurb}</p>
         </div>
-        <h3>${game.title}</h3>
-        <p>${game.blurb}</p>
-        <div class="game-card-foot">
-          <span class="stat">${game.stat}</span>
-          <button class="btn gold" data-go="${game.id}">Sit down</button>
-        </div>
+        <p class="table-row-stakes">${game.stat}</p>
+        <button class="btn gold" data-go="${game.id}">Sit down</button>
       </article>`).join('')}
     </div>
 
     <div class="section-head">
-      <h2>The house rules</h2>
+      <h2>House rules</h2>
       <p>Published, so you can check them.</p>
     </div>
 
@@ -127,8 +121,8 @@ export function mountLobby(root, ctx) {
 
     <article class="panel math-panel">
       <div>
-        <p class="kicker">Why the numbers hold up</p>
-        <h3>No house magic.</h3>
+        <h3>No house magic</h3>
+        <p class="muted">Why the numbers hold up.</p>
       </div>
       <ul class="math-list">
         <li><strong>Shuffles</strong> use <code>crypto.getRandomValues</code> with rejection sampling, so no card is favoured.</li>

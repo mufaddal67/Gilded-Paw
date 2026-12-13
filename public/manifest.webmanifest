@@ -8,8 +8,8 @@
   "display": "standalone",
   "orientation": "any",
   "prefer_related_applications": false,
-  "background_color": "#120b12",
-  "theme_color": "#120b12",
+  "background_color": "#15110d",
+  "theme_color": "#15110d",
   "categories": ["games", "entertainment"],
   "lang": "en",
   "icons": [
