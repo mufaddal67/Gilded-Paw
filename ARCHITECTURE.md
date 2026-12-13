@@ -182,6 +182,7 @@ src/lib/api.js       fetch wrapper (ApiError carries the status)
 src/lib/session.js   signed-in player, friends, invites, 12-second refresh
 src/ui/account.js    sign in / create account / reset password / account card,
                      change password, recovery codes
+src/ui/recovery-popup.js  one-time recovery code for accounts made before codes
 src/ui/friends.js    friends list, requests, invites
 src/ui/online.js     start a table, join by code, friends' tables
 src/ui/table.js      the live table: dealer/seats shell, blackjack bets, table chat, invites
@@ -192,7 +193,9 @@ Passwords: `POST /api/auth/password` (`current`, `password`) changes it and
 signs out every other session; `POST /api/auth/recovery` (`current`) makes a
 new recovery code; `POST /api/auth/reset` (`login`, `code`, `password`) signs
 in with a code, sets the password, ends all other sessions and returns a
-replacement code; `POST /api/admin/recovery` (`login`, keeper only) issues a
+replacement code; `POST /api/me/first-recovery` gives an older account with
+no code its first one, once (`/api/me` sets `needsRecoveryCode`, and
+`src/ui/recovery-popup.js` shows it); `POST /api/admin/recovery` (`login`, keeper only) issues a
 code for a player who lost both. Codes are 16 characters from the table-code
 alphabet, kept only as a SHA-256 in `recovery_codes` (one row per player), and
 each is shown once.

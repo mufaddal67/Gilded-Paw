@@ -102,7 +102,9 @@ Cloudflare Worker in `worker/index.js` and stored in SQLite.
   password; every other device is signed out. There is no email, so each
   account gets a one-time **recovery code** (`ABCD-EFGH-JKLM-NPQR`) when it is
   made. **Forgot your password?** on the sign-in screen takes your username,
-  that code and a new password, then hands you a fresh code. You can make a new
+  that code and a new password, then hands you a fresh code. Accounts made
+  before codes existed get theirs in a one-time pop-up the next time they sign
+  in. You can make a new
   code from the account screen at any time, and the `mufaddal` keeper account
   can issue one for a player who lost both.
 - **Friends** — add someone by their login; it becomes a friendship when they

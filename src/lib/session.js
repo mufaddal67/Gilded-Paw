@@ -13,6 +13,8 @@ export const session = {
   sent: [],
   ready: false,
   offline: false,
+  /** True for an account made before recovery codes: it gets a one-time pop-up. */
+  needsRecoveryCode: false,
 
   get signedIn() {
     return Boolean(this.user)
@@ -38,6 +40,7 @@ export const session = {
     this.outgoing = []
     this.invites = []
     this.sent = []
+    this.needsRecoveryCode = false
     this.emit()
   },
 
@@ -48,6 +51,7 @@ export const session = {
     this.outgoing = data.outgoing ?? []
     this.invites = data.invites ?? []
     this.sent = data.sent ?? []
+    this.needsRecoveryCode = Boolean(data.needsRecoveryCode)
     this.offline = false
     this.ready = true
     this.emit()
@@ -91,6 +95,20 @@ export const session = {
   /** Other devices are signed out; this one keeps a fresh session. */
   async changePassword(current, password) {
     await api('/api/auth/password', { method: 'POST', body: { current, password } })
+  },
+
+  /** Claims the one-time code for an older account; null if another tab got it first. */
+  async claimFirstRecoveryCode() {
+    this.needsRecoveryCode = false
+    try {
+      const data = await api('/api/me/first-recovery', { method: 'POST' })
+      return data.recoveryCode
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) return null
+      // Offline or a server hiccup: try again on the next refresh.
+      this.needsRecoveryCode = true
+      throw error
+    }
   },
 
   async newRecoveryCode(current) {

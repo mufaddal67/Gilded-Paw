@@ -1819,6 +1819,8 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .account-panel { margin: 14px 0 6px; }
 .account-panel .btn { align-self: flex-start; }
 .account-security .form-notice { margin: 12px 0 0; }
+.recovery-popup { z-index: 450; }
+.recovery-popup .cage h2 { margin: 3px 0 8px; font-size: 1.5rem; }
 .recovery-code {
   margin: 18px 0 4px;
   padding: 16px 12px;

@@ -10,6 +10,7 @@ import { registerServiceWorker } from './pwa.js'
 import { session } from './lib/session.js'
 import { api } from './lib/api.js'
 import { mountAccount } from './ui/account.js'
+import { createRecoveryPopup } from './ui/recovery-popup.js'
 import { mountFriends } from './ui/friends.js'
 import { mountOnline } from './ui/online.js'
 import { mountTable } from './ui/table.js'
@@ -106,6 +107,7 @@ const cage = createCage({
 })
 
 const openCage = () => cage.open()
+const recoveryPopup = createRecoveryPopup()
 
 let cleanup = null
 let route = 'lobby'
@@ -424,6 +426,7 @@ soundButton.addEventListener('click', () => {
 accountButton.addEventListener('click', () => navigate(session.user ? 'account' : 'account'))
 function onSessionChange() {
   paintAccount()
+  recoveryPopup.check()
   if (session.signedIn && session.user) {
     // Same player with unsent local chips: the header already shows the truth,
     // so leave it alone and let the push catch the server up.
