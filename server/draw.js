@@ -3,7 +3,7 @@
 // away; the replacements come off the server's deck.
 import { bad } from './errors.js'
 import { draw } from './cards.js'
-import { newDeck, fiveOf, compareEval, potOf, refundUncalled, hiddenSeat } from './poker.js'
+import { newDeck, fiveOf, compareEval, potOf, refundUncalled, hiddenSeat, recordHand } from './poker.js'
 
 export const GAME = 'draw'
 export const ANTE = 20
@@ -328,6 +328,7 @@ function settleFold(state) {
     summary: `${winner.login} wins ${amount} — ${loser.login} folded.`,
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -378,6 +379,7 @@ function showdown(state) {
       : 'The pot goes back to the table.',
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -455,6 +457,7 @@ export function publicState(state, viewerId) {
       seats,
       legal,
       result: state.result,
+      history: state.history ?? [],
       log: state.log,
       deckLeft: state.deck.length,
       drawPending: state.phase === 'draw' ? state.draw.pending : [],

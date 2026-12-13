@@ -21,6 +21,19 @@ const TABLE_TTL = 6 * 60 * 60 * 1000
 const CHAT_MAX = 240
 const CHAT_KEEP = 60
 const CHAT_GAP = 1200
+// Offline tables (the bots, the daily drop, ad rewards, the broke top-up) run
+// in the browser, so the server cannot check each hand. It can bound them: a
+// signed-in account may gain at most this many chips per rolling hour from
+// browser-reported play. Losses always land. Online tables move chips on the
+// server and never touch this allowance.
+const OFFLINE_GAIN_PER_HOUR = 10_000
+const OFFLINE_WINDOW_MS = 60 * 60 * 1000
+// Every new account starts with START_CHIPS, so a stream of throwaway accounts
+// that lose to a main account at a friends' table is free money. Cap how many
+// accounts one network address can open a day; a household or a dorm still
+// fits. Addresses are stored hashed.
+const SIGNUPS_PER_DAY = 5
+const SIGNUP_WINDOW_MS = 24 * 60 * 60 * 1000
 const ENGINES = { blackjack: bj, holdem, draw: drawPoker }
 
 const text = new TextEncoder()
@@ -189,13 +202,24 @@ export function createApp({ db }) {
       throw bad(`The username “${login}” is already taken. Pick another one.`, 'login')
     }
 
+    const now = Date.now()
+    const ip = clientIp(request)
+    const ipHash = ip === 'local' ? null : await sha256Hex(`signup|${ip}`)
+    if (ipHash) {
+      await db.run('DELETE FROM signups WHERE created_at < ?', [now - SIGNUP_WINDOW_MS])
+      const recent = await db.first('SELECT COUNT(*) AS n FROM signups WHERE ip_hash = ?', [ipHash])
+      if ((recent?.n ?? 0) >= SIGNUPS_PER_DAY) {
+        throw new HttpError(429, 'Too many new accounts from this network today. Sign in to an existing one, or try again tomorrow.')
+      }
+    }
+
     const id = crypto.randomUUID()
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
-    const now = Date.now()
     await db.run(
       'INSERT INTO users (id, login, login_lower, pass_hash, salt, chips, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [id, login, login.toLowerCase(), await hashPassword(password, salt), salt, START_CHIPS, now, now],
     )
+    if (ipHash) await db.run('INSERT INTO signups (ip_hash, created_at) VALUES (?, ?)', [ipHash, now])
     const session = await newSession(request, id)
     // Every new account gets a recovery code at once: there is no email, so
     // this is the only way back in if the password is forgotten.
@@ -300,11 +324,44 @@ export function createApp({ db }) {
 
   // ---- friends ------------------------------------------------------------
 
+  /**
+   * The browser reports the balance it now shows. It used to be written as-is,
+   * so one console call could set any account to any number. Now a drop is
+   * taken whole, and a rise is clipped to what is left of the hour's offline
+   * allowance; the answer always carries the server's count, which the browser
+   * adopts, and `capped` says when part of the rise was refused.
+   */
   async function setChips(request, body) {
     const user = await requireUser(request)
-    const chips = Math.max(0, Math.round(Number(body?.chips) || 0))
-    await db.run('UPDATE users SET chips = ? WHERE id = ?', [chips, user.id])
-    return json(200, { user: { id: user.id, login: user.login, chips } })
+    const wanted = Math.max(0, Math.round(Number(body?.chips) || 0))
+    const delta = wanted - user.chips
+    if (delta <= 0) {
+      if (delta < 0) await db.run('UPDATE users SET chips = MAX(0, chips + ?) WHERE id = ?', [delta, user.id])
+      const row = await db.first('SELECT chips FROM users WHERE id = ?', [user.id])
+      return json(200, { user: { id: user.id, login: user.login, chips: row.chips }, capped: false })
+    }
+
+    const now = Date.now()
+    const slot = await db.first('SELECT window_start, gained FROM chip_allowance WHERE user_id = ?', [user.id])
+    const fresh = !slot || now - slot.window_start >= OFFLINE_WINDOW_MS
+    const start = fresh ? now : slot.window_start
+    const used = fresh ? 0 : slot.gained
+    const granted = Math.max(0, Math.min(delta, OFFLINE_GAIN_PER_HOUR - used))
+    if (granted > 0) {
+      await db.run('UPDATE users SET chips = chips + ? WHERE id = ?', [granted, user.id])
+      await db.run(
+        `INSERT INTO chip_allowance (user_id, window_start, gained) VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET window_start = excluded.window_start, gained = excluded.gained`,
+        [user.id, start, used + granted],
+      )
+    }
+    const row = await db.first('SELECT chips FROM users WHERE id = ?', [user.id])
+    const capped = granted < delta
+    return json(200, {
+      user: { id: user.id, login: user.login, chips: row.chips },
+      capped,
+      ...(capped ? { resetsAt: start + OFFLINE_WINDOW_MS, limit: OFFLINE_GAIN_PER_HOUR } : {}),
+    })
   }
 
   async function grantChips(request, body) {
@@ -815,6 +872,19 @@ export function createApp({ db }) {
     return json(200, { table: await tableView(request, table, user) })
   }
 
+  /** Hold'em only: skip the next deals until the player says they are back. */
+  async function sitOut(request, tableId, body) {
+    const user = await requireUser(request)
+    const table = await tableRow(tableId)
+    if (table.game !== 'holdem') throw bad('Only Hold\u2019em tables have sitting out.')
+    const seated = await db.first('SELECT 1 AS yes FROM table_players WHERE table_id = ? AND user_id = ?', [table.id, user.id])
+    if (!seated) throw bad('Sit at the table first.')
+    const state = JSON.parse(table.state)
+    holdem.setAway(state, user.id, Boolean(body.away))
+    await saveState(table, state)
+    return json(200, { table: await tableView(request, table, user) })
+  }
+
   async function act(request, tableId, body) {
     const user = await requireUser(request)
     const table = await tableRow(tableId)
@@ -953,6 +1023,7 @@ export function createApp({ db }) {
       if (method === 'POST' && action === 'act') return act(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'draw') return discardCards(request, tableId, await readBody(request))
       if (method === 'POST' && action === 'chat') return sendChat(request, tableId, await readBody(request))
+      if (method === 'POST' && action === 'away') return sitOut(request, tableId, await readBody(request))
     }
 
     const inviteMatch = path.match(/^\/api\/invites\/([A-Za-z0-9-]+)\/(accept|decline)$/)

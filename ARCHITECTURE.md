@@ -29,6 +29,7 @@ src/lib/              rules, maths, storage, audio — no DOM in here
   economy.js          daily streak + rewarded-ad grants (localStorage)
   adsense.js          AdSense tag, ad units config, Ad Placement API rewarded break
   sound.js            synthesised card/chip/win audio
+  mute.js             logins muted in table chat (localStorage)
 
 src/ui/               one mountable screen per table, plus chrome
   lobby.js  blackjack.js  holdem.js  draw.js
@@ -231,7 +232,10 @@ Decisions worth keeping:
   shareable part.
 
 When a player is signed in, the browser stack and `users.chips` are the same
-pool: offline play pushes its new balance to the account and online play writes
+pool: offline play pushes its new balance to the account (the server takes a
+drop whole but caps a rise at 10,000 chips per rolling hour, `OFFLINE_GAIN_PER_HOUR`,
+because it cannot see the offline hands; the browser adopts the server's
+answer) and online play writes
 the table result back to the browser stack, so the chip cage and the bot tables
 use the online chips.
 
@@ -293,6 +297,8 @@ Notes for the live build:
 | --- | --- | --- |
 | `gilded-paw.players.v1` | `{ active, players: { name: { chips } } }` | `wallet.js` |
 | `gilded-paw.rewards.v1` | `{ name: { streak, lastClaim, adsDay, adsUsed } }` | `economy.js` |
+| `gilded-paw.muted.v1` | `string[]` of lower-cased logins hidden from table chat | `mute.js` |
+| `gilded-paw.playtime.v1` (sessionStorage) | `{ start, chips, name, told }` for the hourly play check | `main.js` |
 | `gilded-paw.sound.v1` | `'on' \| 'off'` | `sound.js` |
 | `gilded-paw.wallet.v1` | legacy single number, migrated into "Guest" | `wallet.js` |
 
