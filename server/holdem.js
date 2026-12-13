@@ -4,7 +4,7 @@
 // showdown or a fold; the folded hand is the one everyone gets to see.
 import { bad } from './errors.js'
 import { draw } from './cards.js'
-import { newDeck, bestOf, compareEval, hiddenSeat } from './poker.js'
+import { newDeck, bestOf, compareEval, hiddenSeat, recordHand } from './poker.js'
 
 export const GAME = 'holdem'
 export const MIN_BET = 20
@@ -120,16 +120,18 @@ export function startHand(state, players) {
   const active = []
   for (const human of humans) {
     const seat = emptySeat(human.id, human.login, human.chips)
-    if (human.chips < BIG_BLIND) {
+    if (human.chips < BIG_BLIND || isAway(state, human.id)) {
       seat.sittingOut = true
       seat.folded = true
-      seat.lastAction = 'Sitting out'
+      seat.lastAction = isAway(state, human.id) ? 'Away' : 'Sitting out'
       state.seats[human.id] = seat
       continue
     }
     state.seats[human.id] = seat
     active.push(human.id)
   }
+
+  if (!active.length) throw bad('Everyone is sitting out. Someone has to come back to deal.')
 
   // The house fills every other chair.
   for (const bot of BOTS) {
@@ -210,12 +212,34 @@ export function legalActions(state, id) {
   }
 }
 
+// A player the clock has acted for this many hands in a row is taken out of
+// the next deal, so a closed tab stops paying blinds and stops making the
+// table wait 45 seconds a street. Any action or "I'm back" clears it.
+export const IDLE_SIT_OUT = 2
+
+export function isAway(state, id) {
+  return Boolean(state.away?.[id]) || (state.idle?.[id] ?? 0) >= IDLE_SIT_OUT
+}
+
+/** "Sit out next hand" and "I'm back". Takes effect at the next deal. */
+export function setAway(state, id, away) {
+  state.away = { ...(state.away ?? {}) }
+  state.idle = { ...(state.idle ?? {}) }
+  if (away) state.away[id] = true
+  else {
+    delete state.away[id]
+    delete state.idle[id]
+  }
+  return state
+}
+
 export function act(state, id, action) {
   const legal = legalActions(state, id)
   if (!legal) throw bad(state.phase === 'betting' ? 'Wait for your turn.' : 'No hand in play.')
   const seat = state.seats[id]
   if (seat.bot) throw bad('That seat is played by the house.')
   applyAction(state, id, action, legal)
+  if (state.idle?.[id]) delete state.idle[id]
   return state
 }
 
@@ -357,6 +381,14 @@ function buildPots(state) {
   const merged = []
   for (const pot of pots) {
     const last = merged[merged.length - 1]
+    // Money above every live hand's commitment (players who bet past the
+    // all-ins and then folded) has nobody left to win it. It is dead money and
+    // joins the highest pot a live hand can win; skipping it used to make
+    // those chips vanish from the table.
+    if (!pot.eligible.length && last) {
+      last.amount += pot.amount
+      continue
+    }
     if (last && last.eligible.length === pot.eligible.length && last.eligible.every((id) => pot.eligible.includes(id))) {
       last.amount += pot.amount
     } else {
@@ -397,6 +429,7 @@ function settleFold(state) {
     summary: `${winner.login} wins ${amount} — everyone else folded.`,
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -480,6 +513,7 @@ function showdown(state) {
       : 'The pot goes back to the table.',
   }
   note(state, state.result.summary)
+  recordHand(state)
   return state
 }
 
@@ -583,8 +617,15 @@ export function autoAct(state) {
   if (Date.now() - (state.turnAt ?? 0) < TIMEOUT_MS) return false
   const legal = legalActions(state, state.turn)
   if (!legal) return false
+  const id = state.turn
   try {
     applyAction(state, state.turn, legal.canCheck ? { type: 'check' } : { type: 'fold' }, legal)
+    // Count hands, not streets: one idle hand can time out on every street.
+    state.idle = { ...(state.idle ?? {}) }
+    if (state.idleHand?.[id] !== state.hand) {
+      state.idle[id] = (state.idle[id] ?? 0) + 1
+      state.idleHand = { ...(state.idleHand ?? {}), [id]: state.hand }
+    }
     return true
   } catch {
     return false
@@ -627,9 +668,12 @@ export function publicState(state, viewerId) {
       order: state.order,
       button: state.button,
       blinds: { small: SMALL_BLIND, big: BIG_BLIND },
+      away: isAway(state, viewerId),
+      awayIdle: !state.away?.[viewerId] && isAway(state, viewerId),
       seats,
       legal,
       result: state.result,
+      history: state.history ?? [],
       log: state.log,
       deckLeft: state.deck.length,
       maxSeats: MAX_SEATS,

@@ -938,6 +938,29 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   color: var(--gold-deep);
 }
 .chat-msg span { display: block; overflow-wrap: anywhere; }
+.chat-msg .chat-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.chat-msg .chat-name:hover,
+.chat-msg .chat-name:focus-visible { text-decoration: underline; }
+.chat-muted { margin: 0; font-size: 0.72rem; color: var(--muted); }
+.chat-unmute {
+  margin: 2px 2px 0 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  cursor: pointer;
+}
 .chat-msg.is-me strong { color: var(--gold); }
 .chat-msg.is-me span { color: var(--gold-bright); }
 .chat-empty { margin: 4px 0; color: var(--muted); font-size: 0.76rem; line-height: 1.4; }
@@ -2086,7 +2109,8 @@ body.is-theater .room-head .kicker { font-size: 0.55rem; }
 body.is-theater .room-grid { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; gap: 8px; }
 body.is-theater .room-side { display: contents; }
 body.is-theater .room-invite,
-body.is-theater .room-rules { display: none; }
+body.is-theater .room-rules,
+body.is-theater .room-history { display: none; }
 body.is-theater .online-felt { flex: 1; min-height: 0; overflow: auto; }
 body.is-theater .room-actions {
   margin-top: auto;
@@ -2395,3 +2419,75 @@ body.is-theater .fs-btn {
 @media (prefers-reduced-motion: reduce) {
   .install-help { animation: none; }
 }
+
+/* One status line above everything (chip cap, play-time check); tap to close. */
+.room-notice {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: min(92vw, 460px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(18, 11, 18, 0.94);
+  border: 1px solid rgba(214, 178, 94, 0.5);
+  color: #f3e7c9;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.room-notice[hidden] { display: none; }
+
+/* Recent hands: the last eight settled poker hands, every card shown. */
+.room-history details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.room-history details > summary::-webkit-details-marker { display: none; }
+.room-history summary h2 { margin: 0; }
+.room-history summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.room-history details[open] > summary::after { content: '▴'; }
+.hh-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.hh-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.hh-hand { padding-top: 10px; border-top: 1px solid var(--line); }
+.hh-summary { margin: 0 0 6px; font-size: 0.82rem; color: var(--cream); line-height: 1.35; }
+.hh-no { margin-right: 6px; color: var(--gold-deep); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.hh-board { margin: 0 0 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hh-label { margin-right: 6px; color: var(--muted); font-size: 0.72rem; }
+.hh-seats { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.hh-seats li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 0.78rem; color: var(--cream); }
+.hh-seats li.is-folded { opacity: 0.55; }
+.hh-seats li.is-winner .hh-login, .hh-seats li.is-winner .hh-detail { color: var(--gold-bright); }
+.hh-login { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hh-cards { display: flex; gap: 3px; }
+.hh-detail { text-align: right; color: var(--muted); }
+.hh-card {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f6efe0;
+  color: #1b1418;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+}
+.hh-card.is-red { color: #b3261e; }
+
+/* Sit out / I'm back under the Hold'em controls. */
+.away-row { margin-top: 12px; display: grid; gap: 8px; }
+.away-row .btn { width: 100%; }
+.away-row.is-away .fine-print { margin: 0; }

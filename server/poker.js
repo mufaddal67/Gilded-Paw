@@ -52,3 +52,32 @@ export function hiddenSeat(seat, viewerId, state) {
     hidden: show ? 0 : seat.cards.length,
   }
 }
+
+export const HISTORY_KEEP = 8
+
+/**
+ * Files the hand that just settled into `state.history`, newest first, so the
+ * table can show the last few hands with every card. "It's rigged" is the
+ * commonest complaint about any card room; the answer is letting players look
+ * back at what actually happened. The table already reveals every hand when
+ * one settles, so the record shows nothing the felt did not.
+ */
+export function recordHand(state) {
+  const result = state.result
+  if (!result) return
+  const entry = {
+    hand: state.hand,
+    type: result.type,
+    pot: result.pot,
+    board: (result.board ?? []).slice(),
+    summary: result.summary,
+    hands: (result.hands ?? []).map((hand) => ({
+      login: hand.login,
+      cards: (hand.cards ?? []).slice(),
+      folded: Boolean(hand.folded),
+      detail: hand.detail ?? null,
+      won: hand.won ?? 0,
+    })),
+  }
+  state.history = [entry, ...(state.history ?? []).filter((old) => old.hand !== entry.hand)].slice(0, HISTORY_KEEP)
+}
