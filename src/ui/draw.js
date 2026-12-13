@@ -4,6 +4,7 @@ import {
 } from '../lib/draw.js'
 import { cardId } from '../lib/cards.js'
 import { avatarHTML } from './characters.js'
+import { voiceFor } from '../lib/banter.js'
 import { betControlsHTML, cardHTML, chipsHTML, esc, fmt, wireBetControls } from './dom.js'
 import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
@@ -24,6 +25,8 @@ export function mountDraw(root, ctx) {
   let seenBacks = new Set()
   let dealCursor = 0
   let celebrated = -1
+  let bantered = -1
+  let botLine = null
   const MIN_STACK = ANTE + MIN_BET
   let broke = ctx.wallet.balance < MIN_STACK
 
@@ -55,10 +58,35 @@ export function mountDraw(root, ctx) {
     }).join('')
   }
 
+  // Rusty's line for the hand that just ended, picked once per hand so a
+  // re-render does not swap it out from under the player.
+  function banterForHand() {
+    if (!game.result || bantered === game.handNo) return
+    bantered = game.handNo
+    const net = game.you.stack - (game.you.startStack ?? game.you.stack)
+    const split = game.result.winners?.length > 1
+    const result = split ? 'push' : net < 0 ? 'win' : net > 0 ? 'lose' : null
+    botLine = result
+      ? voiceFor('rusty').react({
+        result,
+        amount: Math.abs(net),
+        big: Math.abs(net) >= 200 || game.you.allIn || game.bot.allIn,
+        folded: game.you.folded ? 'you' : game.bot.folded ? 'bot' : null,
+      })
+      : null
+  }
+
   function resultPanel() {
     const result = game.result
     if (!result) return ''
     const net = game.you.stack - (game.you.startStack ?? game.you.stack)
+    const botWon = result.winners?.some((w) => w.key === 'bot')
+    const banter = botLine
+      ? `<div class="banter"><p class="banter-line">
+          <span class="banter-face">${avatarHTML('fox', botWon ? 'happy' : 'sad', ['monocle'])}</span>
+          <span><strong>${esc(game.bot.name)}</strong> “${esc(botLine)}”</span>
+        </p></div>`
+      : ''
     const tone = net > 0 ? 'good' : net < 0 ? 'bad' : 'even'
     const headline = net > 0
       ? `You made ${fmt(net)} this hand`
@@ -75,6 +103,7 @@ export function mountDraw(root, ctx) {
         <p class="kicker">${result.type === 'fold' ? 'Hand over' : 'Showdown'}</p>
         <h2>${headline}</h2>
         <p class="result-summary">${esc(result.summary)}</p>
+        ${banter}
         ${detail}
       </div>
       <button class="btn gold" id="next-hand">Next hand</button>
@@ -120,6 +149,7 @@ export function mountDraw(root, ctx) {
       raiseTo = Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, raiseTo))
     }
 
+    banterForHand()
     if (game.result && game.you.stack - (game.you.startStack ?? game.you.stack) > 0 && celebrated !== game.handNo) {
       celebrated = game.handNo
       celebrateWin()
