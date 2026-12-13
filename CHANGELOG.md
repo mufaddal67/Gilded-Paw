@@ -9,6 +9,18 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The bots talk back when a hand ends. Baroness Vega, Otto Otter, Rusty Fox
+  and Vesper each have their own pool of lighthearted lines (10 to 12 for a win
+  and for a loss, plus extras for big pots of 300+ in Hold'em or 200+ elsewhere,
+  folds, split pots, blackjack naturals and busts, and every 3rd win in a row
+  for either side). The line sits in the result panel with the bot's face, so
+  it shows on phones and in theater mode where the seat bubbles are hidden. A
+  bot only speaks about chips it won from or lost to you; a pot two bots fought
+  over keeps them quiet. Lines come from a shuffled bag per pool so nothing
+  repeats until the pool runs out, and streaks survive leaving and rejoining a
+  table while the page is open. (`src/lib/banter.js`, `src/ui/holdem.js`,
+  `src/ui/draw.js`, `src/ui/blackjack.js`, `src/style.css`,
+  `test/banter.test.js`)
 - A gentle reality check: after each hour of play in a tab, a line at the
   bottom says how long it has been and whether the stack is up, down or even
   ("You've been at the tables for an hour and you are down 1,250 chips. Fancy
