@@ -24,6 +24,73 @@ update; the commit for it is linked by message in the history.
   sentence case. The plum palette was remapped to warm tones in one pass, so
   online, friends, account and the cage follow without markup changes
   (`src/style.css`, `src/ui/lobby.js`, `src/main.js`).
+- A gentle reality check: after each hour of play in a tab, a line at the
+  bottom says how long it has been and whether the stack is up, down or even
+  ("You've been at the tables for an hour and you are down 1,250 chips. Fancy
+  a break?"). It stays 15 seconds, closes on a tap and never blocks a table.
+  Players of social casino apps ask for this and app stores increasingly expect
+  it. The clock and starting stack live in `sessionStorage`
+  (`gilded-paw.playtime.v1`), so a reload keeps the clock and a new tab or a
+  different player starts fresh. The chip-cap note now shares the same
+  `.room-notice` line (`src/main.js`, `src/style.css`).
+
+- Online Hold'em has **Sit out next hand** and **I'm back, deal me in** under
+  the controls. Sitting out keeps your chair and chips while the house plays it,
+  and you pay no blinds. A player the 45-second clock has acted for in two hands
+  running is sat out the same way, so a closed tab stops bleeding blinds and
+  stops holding the table for 45 seconds a street (the usual complaint about
+  disconnects at friends' tables). Any action of theirs or **I'm back** clears
+  it. A deal where every friend is away is refused instead of dealing the house
+  alone. New `POST /api/tables/:id/away` with `{ away }`; state keeps `away`,
+  `idle` and `idleHand` maps (`server/holdem.js`, `server/app.js`,
+  `src/ui/table.js`, `src/style.css`, `test/holdem.test.js`).
+
+- Online Hold'em and draw tables keep a **Recent hands** panel: the last eight
+  settled hands, newest first, with the board, every player's cards, who
+  folded, each hand's rank and who won how much. "It's rigged" is the most
+  common review of every card app; letting players look back at what really
+  happened is the usual answer. The record lives in the table state
+  (`history`, filed by `recordHand` in `server/poker.js` at every showdown and
+  fold win) and shows nothing the felt did not already reveal. The panel
+  stays open across repaints and hides in full screen like the house rules
+  (`server/poker.js`, `server/holdem.js`, `server/draw.js`, `src/ui/table.js`,
+  `src/style.css`, `test/holdem.test.js`).
+
+- Players can mute someone in table chat: tap their name on any line. Their
+  messages disappear for you, stop raising the chat bubble and the unread
+  count, and stay hidden on every table and after a reload; a **Muted:** row
+  under the log unmutes with one tap. The mute lives in this browser only
+  (`gilded-paw.muted.v1`), and the muted player is not told. Before this the
+  only escape from an abusive player was leaving the table
+  (`src/lib/mute.js`, `src/ui/table.js`, `src/style.css`).
+
+- One network address can open five accounts a day. Each new account starts
+  with 1,000 chips, so a stream of throwaway accounts losing to a main account
+  at a friends' table was free money (the "chip farming" other play-money
+  rooms report). The sixth sign-up in 24 hours gets a 429 asking them to sign
+  in instead. Addresses are kept as SHA-256 in a new `signups` table and
+  pruned after a day; local dev (no proxy address) is not limited
+  (`server/app.js`, `server/schema.js`, `test/api.test.js`).
+
+- Hold'em no longer loses chips when players who bet past the all-ins then
+  fold. Their extra money formed a side pot nobody live could win, the
+  showdown skipped it, and the chips vanished (one fuzz run lost 6,102 while
+  the summary still announced the full pot). That dead money now joins the
+  highest pot a live hand can win, at the online and the offline table. The
+  random-hands test had been failing about one run in thirty because of it
+  (`server/holdem.js`, `src/lib/holdem.js`, `test/holdem.test.js`).
+
+- A signed-in account can no longer set its own chip count. `POST /api/me/chips`
+  wrote whatever number the browser sent, so one console call could give any
+  account a billion chips (and pass them to friends at a table). The server now
+  treats the number as a report: a drop lands whole, and a rise from the
+  offline tables, daily drop, ad rewards and broke top-up is held to 10,000
+  chips per rolling hour per account. Anything over that is refused, the
+  browser adopts the server's count and shows a one-line note saying when more
+  is allowed. Online tables move chips on the server and are not limited. The
+  allowance lives in a new `chip_allowance` table (`server/app.js`,
+  `server/schema.js`, `src/main.js`, `src/ui/account.js`, `src/style.css`,
+  `test/api.test.js`).
 
 - Online blackjack can double down and split. Double takes one card for a
   second bet on any first two cards (after a split too); a pair splits into up

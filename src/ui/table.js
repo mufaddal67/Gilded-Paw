@@ -1,11 +1,13 @@
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { cardHTML, esc, fmt, tableName } from './dom.js'
+import { SUIT_SYMBOL, rankLabel } from '../lib/cards.js'
 import { chipStackHTML } from '../lib/chips.js'
 import { createPokerView, seatConfettiHTML } from './poker.js'
 import { playDeals } from './sfx.js'
 import { sound } from '../lib/sound.js'
 import { fullscreenButtonHTML } from './fullscreen.js'
+import { mutes } from '../lib/mute.js'
 
 const RESULT_LABEL = {
   win: 'Wins',
@@ -29,6 +31,7 @@ export function mountTable(root, ctx) {
   let error = ''
   let busy = false
   let lastPaint = ''
+  let historyOpen = false
   let lastChat = ''
   let stop = false
   // Consecutive failed reads. The felt keeps its last picture, says it is
@@ -252,13 +255,25 @@ export function mountTable(root, ctx) {
 
   function chatPanel() {
     const myLogin = me()?.login ?? ''
-    const messages = view.chat ?? []
+    const messages = visibleChat()
     const latest = messages[messages.length - 1]
+    // Another player's name is a button: tapping it mutes them in this browser.
+    const name = (login) => login === myLogin
+      ? `<strong>${esc(login)}</strong>`
+      : `<strong><button type="button" class="chat-name" data-mute="${esc(login)}"
+          title="Mute ${esc(login)}" aria-label="Mute ${esc(login)}">${esc(login)}</button></strong>`
     const rows = messages.length
       ? messages.map((message) => `<p class="chat-msg${message.login === myLogin ? ' is-me' : ''}">
-          <strong>${esc(message.login)}</strong><span>${esc(message.body)}</span>
+          ${name(message.login)}<span>${esc(message.body)}</span>
         </p>`).join('')
-      : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this.</p>'
+      : '<p class="chat-empty">Nothing said yet. Only the players at this table can read this. Tap a name to mute that player.</p>'
+    const mutedHere = mutes.list().filter((login) => (view.chat ?? []).some((m) => m.login.toLowerCase() === login))
+    const mutedRow = mutedHere.length
+      ? `<p class="chat-muted">Muted: ${mutedHere.map((login) => {
+          const shown = (view.chat ?? []).find((m) => m.login.toLowerCase() === login)?.login ?? login
+          return `<button type="button" class="chat-unmute" data-unmute="${esc(login)}" aria-label="Unmute ${esc(shown)}">${esc(shown)} ✕</button>`
+        }).join(' ')}</p>`
+      : ''
     // Outside full screen the chat is always open, so the title is plain text.
     // The button only exists in theatre mode, where the bubble folds away.
     return `<article class="panel chat-panel ${chatOpen ? 'is-open' : ''} ${chatNews ? 'has-news' : ''}" data-chat-panel>
@@ -272,6 +287,7 @@ export function mountTable(root, ctx) {
       ${latest ? `<p class="chat-peek">${esc(latest.login)}: ${esc(latest.body)}</p>` : ''}
       <div class="chat-body">
         <div class="chat-log" data-chat-log aria-live="polite">${rows}</div>
+        ${mutedRow}
         <form class="chat-form" data-chat-form>
           <input type="text" name="message" maxlength="${CHAT_MAX}" value="${esc(chatDraft)}"
             placeholder="Say something…" autocomplete="off" aria-label="Message the table" />
@@ -301,7 +317,7 @@ export function mountTable(root, ctx) {
     if (chatOpen) {
       chatNews = false
       chatUnread = 0
-      chatSeen = view?.chat?.at(-1)?.id ?? chatSeen
+      chatSeen = visibleChat().at(-1)?.id ?? chatSeen
     }
     const panel = root.querySelector('[data-chat-panel]')
     if (!panel) return
@@ -329,7 +345,18 @@ export function mountTable(root, ctx) {
   }
 
   /** The room repaints every two seconds, so the draft and the caret outlive it. */
+  /** The chat minus anyone this browser has muted. */
+  function visibleChat() {
+    return (view?.chat ?? []).filter((message) => !mutes.has(message.login))
+  }
+
   function wireChat(root, focus) {
+    root.querySelectorAll('[data-mute]').forEach((button) => {
+      button.addEventListener('click', () => { mutes.mute(button.dataset.mute); patchChat() })
+    })
+    root.querySelectorAll('[data-unmute]').forEach((button) => {
+      button.addEventListener('click', () => { mutes.unmute(button.dataset.unmute); patchChat() })
+    })
     const form = root.querySelector('[data-chat-form]')
     if (!form) return
     const input = form.querySelector('input')
@@ -359,6 +386,49 @@ export function mountTable(root, ctx) {
     lastPaint = ''
     paint()
     if (!error) root.querySelector('[data-chat-form] input')?.focus()
+  }
+
+  /** Hold'em: skip the next deals without leaving the chair. */
+  function awayToggle() {
+    const poker = view.poker
+    if (poker?.kind !== 'holdem' || !view.players.some((player) => player.id === view.you)) return ''
+    if (poker.away) {
+      return `<div class="away-row is-away">
+        <p class="fine-print">${poker.awayIdle
+          ? 'The clock played your last two hands, so you are sitting out until you come back.'
+          : 'You are sitting out. The house plays your chair until you come back.'}</p>
+        <button class="btn gold" type="button" data-away="0" ${busy ? 'disabled' : ''}>I'm back, deal me in</button>
+      </div>`
+    }
+    return `<div class="away-row">
+      <button class="btn ghost" type="button" data-away="1" ${busy ? 'disabled' : ''}>Sit out next hand</button>
+    </div>`
+  }
+
+  /** The last few settled hands, every card face up, newest first. */
+  function historyPanel() {
+    const hands = view.poker?.history ?? []
+    if (!hands.length) return ''
+    const text = (cards) => cards.map((card) => {
+      const red = card.s === 'h' || card.s === 'd'
+      return `<span class="hh-card${red ? ' is-red' : ''}">${rankLabel(card.r)}${SUIT_SYMBOL[card.s]}</span>`
+    }).join('')
+    const rows = hands.map((entry) => `<li class="hh-hand">
+        <p class="hh-summary"><span class="hh-no">Hand ${entry.hand}</span> ${esc(entry.summary)}</p>
+        ${entry.board.length ? `<p class="hh-board"><span class="hh-label">Board</span>${text(entry.board)}</p>` : ''}
+        <ul class="hh-seats">${entry.hands.map((hand) => `<li class="${hand.won ? 'is-winner' : ''}${hand.folded ? ' is-folded' : ''}">
+            <span class="hh-login">${esc(hand.login)}</span>
+            <span class="hh-cards">${text(hand.cards)}</span>
+            <span class="hh-detail">${hand.won ? `+${fmt(hand.won)}` : hand.folded ? 'folded' : esc(hand.detail ?? '')}</span>
+          </li>`).join('')}</ul>
+      </li>`).join('')
+    return `<article class="panel room-history">
+      <details data-history ${historyOpen ? 'open' : ''}>
+        <summary><h2>Recent hands</h2><span class="hh-count">${hands.length}</span></summary>
+        <ol class="hh-list">${rows}</ol>
+        <p class="fine-print">Every deck is shuffled on the server from a cryptographic random source. Each hand appears here, all cards up, once it settles.</p>
+      </details>
+    </article>`
   }
 
   function rules() {
@@ -431,7 +501,8 @@ export function mountTable(root, ctx) {
 
     // Chat bookkeeping runs before the paint keys: a line that lands while the
     // felt is unchanged still has to raise the bubble and its count.
-    const messages = view.chat ?? []
+    // Muted players' lines never raise the bubble or the unread count.
+    const messages = visibleChat()
     const latestChat = messages.at(-1)
     if (latestChat?.id && latestChat.id !== chatSeen) {
       if (chatPrimed && !chatOpen) {
@@ -493,6 +564,7 @@ export function mountTable(root, ctx) {
           <article class="panel room-actions">
             <h2>${heading}</h2>
             ${pokerView ? poker.side(view, busy) : blackjackControls()}
+            ${awayToggle()}
           </article>
           ${chatPanel()}
           <article class="panel room-invite ${inviteOpen ? 'is-open' : ''}" id="room-invite">
@@ -502,6 +574,7 @@ export function mountTable(root, ctx) {
             <p class="panel-lede">Table code <strong class="code-badge">${esc(view.code)}</strong></p>
             ${invitePanel()}
           </article>
+          ${pokerView ? historyPanel() : ''}
           <article class="panel room-rules">
             <h2>House rules</h2>
             ${rules()}
@@ -517,6 +590,10 @@ export function mountTable(root, ctx) {
     if (chatLog && chatAtBottom) chatLog.scrollTop = chatLog.scrollHeight
     wireChat(root, chatFocus)
 
+    root.querySelector('[data-away]')?.addEventListener('click', (event) => {
+      send(`/api/tables/${tableId}/away`, { away: event.currentTarget.dataset.away === '1' })
+    })
+    root.querySelector('[data-history]')?.addEventListener('toggle', (event) => { historyOpen = event.target.open })
     root.querySelector('[data-leave]').addEventListener('click', leave)
     root.querySelector('[data-chat-toggle]')?.addEventListener('click', () => toggleChat())
     root.querySelector('[data-invite-open]')?.addEventListener('click', () => openInvite(true))

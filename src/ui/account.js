@@ -332,7 +332,11 @@ export function mountAccount(root, ctx) {
           wallet.signIn(session.user.login, offlineBalance)
           try {
             const data = await api('/api/me/chips', { method: 'POST', body: { chips: offlineBalance } })
-            if (data?.user) session.user.chips = data.user.chips
+            if (data?.user) {
+              session.user.chips = data.user.chips
+              // The server may clip a large carried stack; show what it kept.
+              if (data.capped) wallet.sync(data.user.chips)
+            }
           } catch {
             /* the next sync will retry */
           }

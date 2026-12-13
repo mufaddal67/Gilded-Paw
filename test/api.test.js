@@ -103,3 +103,57 @@ describe('online hold’em through the API', () => {
     expect(t.chips().find((row) => row.login === utg.login).chips).toBe(5000)
   })
 })
+
+describe('browser-reported chips', () => {
+  test('a drop lands whole, a rise is held to the hourly offline allowance', async () => {
+    const r = room()
+    const me = await player(r.app, 'olive')
+    const down = await me.post('/api/me/chips', { chips: 400 })
+    expect(down.body.user.chips).toBe(400)
+    expect(down.body.capped).toBe(false)
+
+    const up = await me.post('/api/me/chips', { chips: 4400 })
+    expect(up.body.user.chips).toBe(4400)
+    expect(up.body.capped).toBe(false)
+
+    // The console trick: ask for a billion. Only the rest of the 10,000 lands.
+    const greedy = await me.post('/api/me/chips', { chips: 1_000_000_000 })
+    expect(greedy.body.capped).toBe(true)
+    expect(greedy.body.user.chips).toBe(10_400)
+    expect(greedy.body.limit).toBe(10_000)
+
+    const again = await me.post('/api/me/chips', { chips: 20_000 })
+    expect(again.body.user.chips).toBe(10_400)
+    expect(again.body.capped).toBe(true)
+
+    // A new hour opens a fresh allowance.
+    r.db.run('UPDATE chip_allowance SET window_start = window_start - 3600001')
+    const later = await me.post('/api/me/chips', { chips: 12_000 })
+    expect(later.body.user.chips).toBe(12_000)
+    expect(later.body.capped).toBe(false)
+  })
+
+  test('junk and negative counts cannot push an account below zero', async () => {
+    const r = room()
+    const me = await player(r.app, 'pip')
+    expect((await me.post('/api/me/chips', { chips: -50 })).body.user.chips).toBe(0)
+    expect((await me.post('/api/me/chips', { chips: 'lots' })).body.user.chips).toBe(0)
+  })
+})
+
+describe('new accounts per network', () => {
+  test('one address opens five accounts a day, then is told to wait', async () => {
+    const r = room()
+    const signup = (login) => r.app.handle(new Request('http://room.test/api/auth/signup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+      body: JSON.stringify({ login, password: 'correct horse' }),
+    }))
+    for (const login of ['farm1', 'farm2', 'farm3', 'farm4', 'farm5']) expect((await signup(login)).status).toBe(201)
+    const sixth = await signup('farm6')
+    expect(sixth.status).toBe(429)
+    expect(r.chips().length).toBe(5)
+    r.db.run('UPDATE signups SET created_at = created_at - 86400001')
+    expect((await signup('farm6')).status).toBe(201)
+  })
+})

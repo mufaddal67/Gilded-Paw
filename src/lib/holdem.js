@@ -339,6 +339,14 @@ function buildPots(seats) {
   const merged = []
   for (const pot of pots) {
     const last = merged[merged.length - 1]
+    // Money above every live hand's commitment (players who bet past the
+    // all-ins and then folded) has nobody left to win it. It is dead money and
+    // joins the highest pot a live hand can win; skipping it used to make
+    // those chips vanish from the table.
+    if (!pot.eligible.length && last) {
+      last.amount += pot.amount
+      continue
+    }
     if (last && last.eligible.length === pot.eligible.length && last.eligible.every((i) => pot.eligible.includes(i))) {
       last.amount += pot.amount
     } else {
