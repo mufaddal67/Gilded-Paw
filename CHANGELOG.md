@@ -18,6 +18,28 @@ update; the commit for it is linked by message in the history.
   afterwards still needs the password. The pop-up has no close button: it
   leaves on **I have saved it** (`server/app.js`, `src/lib/session.js`,
   `src/ui/recovery-popup.js`, `src/main.js`, `src/style.css`).
+- Your balance stays on screen in full screen. Theatre mode hides the top bar,
+  which was the only place the count lived, so on a phone you played without
+  knowing your stack. Now a small chip pile with the number above it sits on
+  the left, 10 px above the action bar, following the bar as it grows and
+  shrinks. It mirrors the header counter, so the two never disagree, and the
+  in-header chip counter hides in full screen so the number shows once
+  (`src/ui/purse.js`, `src/main.js`, `src/style.css`).
+- The phone action bar docks to the bottom of the screen. Deal, Hit, Fold,
+  Call and Raise used to sit under a 640 px felt, so on an 844 px phone you
+  scrolled for every decision. The table header also shrinks to one row on
+  phones (title, full screen, leave), opponents' face-down cards drop to 34 px
+  and the poker bar keeps only what you press: three buttons, the slider, and
+  two rows of shortcuts, about half its old height (`src/style.css`).
+- A new look: walnut room, oxblood lacquer and gold leaf. The lobby opens on a
+  painted sign with a sign-writer's double pinstripe, the tables are listed
+  as rows with a swatch of their own felt, buttons press down instead of
+  floating, and the header nav is tabs underlined in gold. Type is Gloock for
+  names and headings and Hanken Grotesk for everything else, replacing
+  Fraunces and Inter; tracked all-caps labels are gone everywhere in favour of
+  sentence case. The plum palette was remapped to warm tones in one pass, so
+  online, friends, account and the cage follow without markup changes
+  (`src/style.css`, `src/ui/lobby.js`, `src/main.js`).
 - The bots talk back when a hand ends. Baroness Vega, Otto Otter, Rusty Fox
   and Vesper each have their own pool of lighthearted lines (10 to 12 for a win
   and for a loss, plus extras for big pots of 300+ in Hold'em or 200+ elsewhere,
