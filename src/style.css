@@ -1044,6 +1044,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .lobby-ad { margin: 26px 0 0; }
 .lobby-ad ins.adsbygoogle { min-height: 120px; }
 .footer-link { color: var(--gold); text-decoration: underline; }
+.footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; width: 100%; }
 .footer-link:hover { color: var(--gold-bright); }
 
 /* ------------------------------------------------------------ short stack */
@@ -2615,3 +2616,8 @@ body.is-theater .fs-btn {
 .away-row { margin-top: 12px; display: grid; gap: 8px; }
 .away-row .btn { width: 100%; }
 .away-row.is-away .fine-print { margin: 0; }
+
+/* ------------------------------------------------------------ static intro */
+/* index.html ships readable text inside #app for crawlers and slow loads. */
+.static-intro { max-width: 720px; margin: 0 auto; padding: 48px 20px; line-height: 1.6; }
+.static-intro a { color: var(--gold); }

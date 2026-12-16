@@ -52,7 +52,10 @@ async function pageFromNetwork(request, event) {
   const cache = await caches.open(SHELL_CACHE)
   try {
     const response = await fetch(request)
-    if (response && response.ok) {
+    // Only the room itself is the shell; the guides and policy pages are
+    // separate documents and must not replace it.
+    const path = new URL(request.url).pathname
+    if (response && response.ok && (path === '/' || path === '/index.html')) {
       event.waitUntil(cache.put('/index.html', response.clone()))
     }
     return response

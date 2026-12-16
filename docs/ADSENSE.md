@@ -15,6 +15,23 @@ card still shows** in the cage, with its watch-an-ad button disabled until
 Google turns on ad breaks for the site, so the reward path is visible from day
 one.
 
+## What the review crawler sees
+
+AdSense reviews the site without running much JavaScript, and a game that is
+only a bundle reads as an empty page ("low value content"). So the site ships
+plain HTML alongside the game:
+
+- `index.html` carries the AdSense tag and `google-adsense-account` meta for
+  publisher `ca-pub-4384458079001761`, plus a short readable intro inside
+  `#app` that the game replaces when it starts.
+- `public/guides/` has five how-to-play guides; `public/about.html`,
+  `contact.html`, `terms.html` and `privacy.html` cover who runs the site,
+  how to reach them and the play-money-only rules. They share `public/site.css`.
+- `public/robots.txt` and `public/sitemap.xml` list every page.
+
+Every page states that chips are free play money with no cash value, no
+purchases and no prizes, so the site is not mistaken for real-money gambling.
+
 ## What is already in the repository
 
 | File | What it does |

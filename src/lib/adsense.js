@@ -19,7 +19,11 @@ const CLIENT_RE = /^ca-pub-\d{10,20}$/
 const SLOT_RE = /^\d{6,20}$/
 
 const env = (import.meta.env ?? {})
-const client = String(env.VITE_ADSENSE_CLIENT ?? '').trim()
+// The site's own publisher id, so the tag and the account meta are present even
+// on a deploy where the variable was never set. index.html carries the same id
+// statically for the AdSense review crawler.
+export const DEFAULT_CLIENT = 'ca-pub-4384458079001761'
+const client = String(env.VITE_ADSENSE_CLIENT || DEFAULT_CLIENT).trim()
 export const CAGE_SLOT = String(env.VITE_ADSENSE_SLOT_CAGE ?? '').trim()
 export const LOBBY_SLOT = String(env.VITE_ADSENSE_SLOT_LOBBY ?? '').trim()
 
@@ -53,10 +57,12 @@ export function loadAdsense() {
       return
     }
 
-    const meta = document.createElement('meta')
-    meta.name = 'google-adsense-account'
-    meta.content = id
-    document.head.append(meta)
+    if (!document.querySelector('meta[name="google-adsense-account"]')) {
+      const meta = document.createElement('meta')
+      meta.name = 'google-adsense-account'
+      meta.content = id
+      document.head.append(meta)
+    }
 
     const script = document.createElement('script')
     script.async = true
