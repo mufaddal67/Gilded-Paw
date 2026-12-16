@@ -24,6 +24,18 @@ const env = (import.meta.env ?? {})
 // statically for the AdSense review crawler.
 export const DEFAULT_CLIENT = 'ca-pub-4384458079001761'
 const client = String(env.VITE_ADSENSE_CLIENT || DEFAULT_CLIENT).trim()
+
+// AdSense rejected the site for "Google-served ads on screens without
+// publisher content": the lobby, the chip cage and the tables are game screens,
+// not content. Ads therefore run only on the static guides (public/guides/),
+// and the game itself loads no ad code unless this is set to "on" — for
+// example once Google approves the site for H5 game ads / rewarded breaks.
+const appAds = String(env.VITE_ADSENSE_APP_ADS ?? '').trim().toLowerCase() === 'on'
+
+/** True when the game screens may load AdSense at all. */
+export function appAdsEnabled() {
+  return appAds
+}
 export const CAGE_SLOT = String(env.VITE_ADSENSE_SLOT_CAGE ?? '').trim()
 export const LOBBY_SLOT = String(env.VITE_ADSENSE_SLOT_LOBBY ?? '').trim()
 
@@ -33,7 +45,7 @@ export function adsenseClient() {
 }
 
 export function adsenseEnabled(slot) {
-  return Boolean(adsenseClient() && SLOT_RE.test(String(slot ?? '')))
+  return Boolean(appAds && adsenseClient() && SLOT_RE.test(String(slot ?? '')))
 }
 
 let loader = null
@@ -44,7 +56,7 @@ let loader = null
  */
 export function loadAdsense() {
   const id = adsenseClient()
-  if (!id) return Promise.resolve(false)
+  if (!id || !appAds) return Promise.resolve(false)
   if (typeof document === 'undefined') return Promise.resolve(false)
   if (loader) return loader
 

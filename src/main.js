@@ -473,6 +473,6 @@ installFullscreen()
 registerServiceWorker()
 attachInstallLink(app.querySelector('#install-app'))
 
-// AdSense is a single tag for the whole site; ad units fill themselves in when
-// their screen paints (src/ui/adslot.js).
+// The game screens carry no ads by default (see appAdsEnabled in
+// src/lib/adsense.js); this is a no-op unless VITE_ADSENSE_APP_ADS=on.
 loadAdsense()
