@@ -29,7 +29,7 @@ src/lib/              rules, maths, storage, audio — no DOM in here
   economy.js          daily streak + rewarded-ad grants (localStorage)
   adsense.js          AdSense tag, ad units config, Ad Placement API rewarded break
   sound.js            synthesised card/chip/win audio
-  banter.js           what each bot says when a hand ends (win/loss/streak pools)
+  banter.js           what each bot says when a hand ends, and the bots' table talk
   mute.js             logins muted in table chat (localStorage)
 
 src/ui/               one mountable screen per table, plus chrome
@@ -42,6 +42,7 @@ src/ui/               one mountable screen per table, plus chrome
   fullscreen.js       theatre mode: body class + native fullscreen button
   purse.js            balance chip pile shown only in theatre mode
   characters.js       the animal avatars
+  speech.js           speech bubbles above the bots, timed to fade on their own
   celebrate.js        confetti + horn
   sfx.js              deal sounds, timed to each card's animation
 

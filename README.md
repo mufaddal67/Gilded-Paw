@@ -64,9 +64,11 @@ slightly while you are disconnected.
   betting round. The computer keeps pat hands, draws to pairs and four-flushes,
   and bluffs occasionally.
 - **Table talk** — Baroness Vega, Otto Otter, Rusty Fox and Vesper the house
-  cat each have their own voice and say something when a hand ends: gloating
-  when they take your chips, sulking when you take theirs, with extra lines for
-  big pots, folds, naturals, busts and three-in-a-row streaks.
+  cat each have their own voice. Lines pop up in speech bubbles over the bots
+  when a hand ends: gloating when they take your chips, sulking when you take
+  theirs, with extra lines for big pots, folds, naturals, busts and
+  three-in-a-row streaks. At the Hold'em table Vega and Otto also tease each
+  other after a pot between them and chat between hands.
 
 ## Chips
 

@@ -5,6 +5,7 @@ import {
 import { cardId } from '../lib/cards.js'
 import { avatarHTML } from './characters.js'
 import { voiceFor } from '../lib/banter.js'
+import { speechHTML } from './speech.js'
 import { betControlsHTML, cardHTML, chipsHTML, esc, fmt, wireBetControls } from './dom.js'
 import { chipStackHTML, snapChips } from '../lib/chips.js'
 import { sound } from '../lib/sound.js'
@@ -27,6 +28,7 @@ export function mountDraw(root, ctx) {
   let celebrated = -1
   let bantered = -1
   let botLine = null
+  let botLineAt = 0
   const MIN_STACK = ANTE + MIN_BET
   let broke = ctx.wallet.balance < MIN_STACK
 
@@ -66,6 +68,7 @@ export function mountDraw(root, ctx) {
     const net = game.you.stack - (game.you.startStack ?? game.you.stack)
     const split = game.result.winners?.length > 1
     const result = split ? 'push' : net < 0 ? 'win' : net > 0 ? 'lose' : null
+    botLineAt = Date.now()
     botLine = result
       ? voiceFor('rusty').react({
         result,
@@ -80,13 +83,6 @@ export function mountDraw(root, ctx) {
     const result = game.result
     if (!result) return ''
     const net = game.you.stack - (game.you.startStack ?? game.you.stack)
-    const botWon = result.winners?.some((w) => w.key === 'bot')
-    const banter = botLine
-      ? `<div class="banter"><p class="banter-line">
-          <span class="banter-face">${avatarHTML('fox', botWon ? 'happy' : 'sad', ['monocle'])}</span>
-          <span><strong>${esc(game.bot.name)}</strong> “${esc(botLine)}”</span>
-        </p></div>`
-      : ''
     const tone = net > 0 ? 'good' : net < 0 ? 'bad' : 'even'
     const headline = net > 0
       ? `You made ${fmt(net)} this hand`
@@ -103,7 +99,6 @@ export function mountDraw(root, ctx) {
         <p class="kicker">${result.type === 'fold' ? 'Hand over' : 'Showdown'}</p>
         <h2>${headline}</h2>
         <p class="result-summary">${esc(result.summary)}</p>
-        ${banter}
         ${detail}
       </div>
       <button class="btn gold" id="next-hand">Next hand</button>
@@ -188,8 +183,11 @@ export function mountDraw(root, ctx) {
 
       <div class="felt draw-felt">
         <div class="opponent-row">
+          <span class="speaker">
+          ${speechHTML(botLine, botLineAt)}
           <span class="avatar-wrap ${showBot ? (game.result.winners?.some((w) => w.key === 'bot') ? 'happy' : 'sad') : 'neutral'}">
             ${avatarHTML('fox', showBot ? (game.result.winners?.some((w) => w.key === 'bot') ? 'happy' : 'sad') : 'smug', ['monocle'])}
+          </span>
           </span>
           <div class="opponent-id">
             <strong>${esc(game.bot.name)}</strong>
@@ -347,6 +345,7 @@ export function mountDraw(root, ctx) {
     seenBacks = new Set()
     marked = new Set()
     raiseKey = ''
+    botLine = null
     startHand(game, ctx.wallet.balance)
     commitWallet()
     render()

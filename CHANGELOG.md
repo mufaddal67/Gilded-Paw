@@ -9,6 +9,20 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- Bot banter moved out of the result panel and into comic speech bubbles over
+  the bots' faces (the dealer cat, Rusty Fox, and the Hold'em seats), so it
+  reads like the table talking rather than a caption on the score. A bubble
+  pops in, holds, and fades after 6.5 s; re-renders resume its fade with a
+  negative animation delay instead of replaying it. On phones and in theater
+  mode, where there is no room above a seat, it drops below the face instead.
+  Vega and Otto now talk to each other at the Hold'em table: the winner of a
+  pot between them teases the loser, who answers 1.7 s later (8 exchanges
+  each); after they beat you, the losing bot may grumble at the winner; and
+  30% of deals (60% on sitting down) open with one of 12 bits of small talk.
+  Action quips hold off while the two are mid-conversation, and a folded bot's
+  bubble stays bright while the rest of its seat dims. (`src/lib/banter.js`,
+  `src/ui/speech.js`, `src/ui/holdem.js`, `src/ui/draw.js`,
+  `src/ui/blackjack.js`, `src/style.css`, `test/banter.test.js`)
 - Players whose accounts predate recovery codes now get their own code in a
   one-time pop-up the next time they are signed in, so they are not left
   relying on the keeper while new players got a code at signup. `GET /api/me`

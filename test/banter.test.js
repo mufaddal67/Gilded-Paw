@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { BANTER, STREAK, createBanter } from '../src/lib/banter.js'
+import {
+  BANTER, STREAK, TABLE_TALK, beatLine, createBag, createBanter, grumbleLine, smallTalk,
+} from '../src/lib/banter.js'
+import { SPEECH_MS, speechHTML } from '../src/ui/speech.js'
 
 describe('banter pools', () => {
   test('every bot has a deep pool for winning and losing', () => {
@@ -73,5 +76,51 @@ describe('createBanter', () => {
 
   test('nothing to say when nothing happened', () => {
     expect(createBanter('otto').react({ result: null })).toBeNull()
+  })
+})
+
+describe('table talk between the bots', () => {
+  test('every exchange is two short lines, and small talk opens with a real bot', () => {
+    for (const [winner, pairs] of Object.entries(TABLE_TALK.beats)) {
+      expect(BANTER[winner]).toBeDefined()
+      for (const pair of pairs) {
+        expect(pair).toHaveLength(2)
+        for (const line of pair) expect(line.length).toBeLessThanOrEqual(80)
+      }
+    }
+    for (const [opener, line, reply] of TABLE_TALK.smallTalk) {
+      expect(['vega', 'otto']).toContain(opener)
+      expect(line.length).toBeLessThanOrEqual(80)
+      expect(reply.length).toBeLessThanOrEqual(80)
+    }
+  })
+
+  test('picks walk the whole list before repeating', () => {
+    const size = TABLE_TALK.smallTalk.length
+    const seen = new Set()
+    for (let i = 0; i < size; i++) seen.add(smallTalk())
+    expect(seen.size).toBe(size)
+    expect(beatLine('vega')).toHaveLength(2)
+    expect(TABLE_TALK.grumble.otto).toContain(grumbleLine('otto'))
+    expect(beatLine('nobody')).toBeNull()
+  })
+
+  test('a bag never repeats across the seam between two shuffles', () => {
+    const next = createBag(['a', 'b', 'c'])
+    let last = null
+    for (let i = 0; i < 300; i++) {
+      const pick = next()
+      expect(pick).not.toBe(last)
+      last = pick
+    }
+  })
+})
+
+describe('speech bubbles', () => {
+  test('a bubble keeps fading from where it was and is gone after SPEECH_MS', () => {
+    expect(speechHTML('Hi <b>', 1000, 1000)).toContain('Hi &lt;b&gt;')
+    expect(speechHTML('Hi', 1000, 3000)).toContain('animation-delay:-2000ms')
+    expect(speechHTML('Hi', 1000, 1000 + SPEECH_MS)).toBe('')
+    expect(speechHTML(null, 1000, 1000)).toBe('')
   })
 })

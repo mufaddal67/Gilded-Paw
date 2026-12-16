@@ -1129,6 +1129,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .seat.pos-right { right: 18px; top: 18px; }
 .seat.is-turn { box-shadow: 0 0 0 2px rgba(224, 178, 90, 0.75), 0 0 28px rgba(224, 178, 90, 0.22); animation: pulse-ring 2s ease-in-out infinite; }
 .seat.is-folded { opacity: 0.5; }
+.holdem-felt .seat.is-folded { opacity: 1; }
+.holdem-felt .seat.is-folded > :not(.seat-top),
+.holdem-felt .seat.is-folded .seat-top > :not(.speech) { opacity: 0.5; }
 .seat.is-folded .seat-cards { filter: grayscale(0.5); }
 
 @keyframes pulse-ring {
@@ -1136,7 +1139,70 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   50% { box-shadow: 0 0 0 2px rgba(224, 178, 90, 0.95), 0 0 34px rgba(224, 178, 90, 0.32); }
 }
 
-.seat-top { display: flex; align-items: center; gap: 9px; }
+.felt > :has(.speech) { z-index: 4; }
+.seat-top { position: relative; display: flex; align-items: center; gap: 9px; }
+
+/* ----------------------------------------------------------- bot speech */
+/* A comic bubble above a bot's avatar, its tail pointing down at the face.
+   In a Hold'em seat it spans the seat's width so it never runs off a phone
+   screen; next to the dealer and the draw opponent it sizes to the line.
+   It pops in, holds, then fades out on its own (SPEECH_MS in speech.js). */
+.speaker { position: relative; display: inline-flex; flex: none; }
+.speech {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: -8px;
+  z-index: 6;
+  width: max-content;
+  max-width: min(240px, 62vw);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fbf3e0;
+  color: #2a1a10;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(224, 178, 90, 0.5);
+  pointer-events: none;
+  transform-origin: 22px 100%;
+  animation: speech-life 6.5s ease both;
+}
+.speech::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 22px;
+  border: 8px solid transparent;
+  border-top-color: #fbf3e0;
+  border-bottom: 0;
+  filter: drop-shadow(0 1px 0 rgba(224, 178, 90, 0.5));
+}
+.seat-top .speech { left: -4px; max-width: calc(100% + 8px); }
+.seat-top .speech::after { left: 18px; }
+/* Where the felt has no room above a bot (the stacked phone layout, and
+   theater mode, where the felt meets the top of the window), the bubble
+   drops below the face instead, tail pointing up. */
+@media (max-width: 1020px) {
+  .holdem-felt .speech { bottom: auto; top: calc(100% + 10px); transform-origin: 22px 0; }
+  .holdem-felt .speech::after { top: auto; bottom: 100%; border: 8px solid transparent; border-bottom-color: #fbf3e0; border-top: 0; filter: drop-shadow(0 -1px 0 rgba(224, 178, 90, 0.5)); }
+}
+body.is-theater .speech { bottom: auto; top: calc(100% + 10px); transform-origin: 22px 0; }
+body.is-theater .speech::after { top: auto; bottom: 100%; border: 8px solid transparent; border-bottom-color: #fbf3e0; border-top: 0; filter: drop-shadow(0 -1px 0 rgba(224, 178, 90, 0.5)); }
+@keyframes speech-life {
+  0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+  5% { opacity: 1; transform: none; }
+  90% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px); visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .speech { animation-name: speech-fade; }
+  @keyframes speech-fade {
+    0%, 90% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+}
 .seat .avatar-wrap { width: 44px; height: 44px; }
 .seat-id { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .seat-id strong { font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1171,16 +1237,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   font-variant-numeric: tabular-nums;
 }
 .tag-row { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.bubble {
-  margin: 6px 0 0;
-  padding: 5px 9px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.32);
-  color: rgba(247, 238, 218, 0.85);
-  font-size: 0.72rem;
-  font-style: italic;
-  line-height: 1.35;
-}
 
 .board-zone {
   position: absolute;
@@ -1306,34 +1362,6 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
 .showdown-hands span { font-size: 0.65rem; letter-spacing: 0.01em; color: var(--muted); }
 .showdown-hands strong { font-family: var(--font-display); font-weight: 400; color: var(--gold-bright); }
 
-/* Bot banter: the line a bot says when a hand ends, in the result panel so it
-   shows on phones and in theater mode too (the seat bubbles are hidden there). */
-.banter { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 6px; }
-.banter-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 7px 12px 7px 7px;
-  border-radius: 14px 14px 14px 4px;
-  background: rgba(0, 0, 0, 0.26);
-  border: 1px solid rgba(224, 178, 90, 0.16);
-  color: var(--cream);
-  font-size: 0.84rem;
-  font-style: italic;
-  line-height: 1.35;
-  animation: banter-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-}
-.banter-line + .banter-line { animation-delay: 0.12s; }
-.banter-line strong { font-style: normal; font-weight: 600; color: var(--gold-bright); margin-right: 4px; }
-.banter-face { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
-@keyframes banter-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .banter-line { animation: none; }
-}
 
 /* -------------------------------------------------------------- blackjack */
 
@@ -1549,7 +1577,6 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
   .result-row { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.4fr) auto; gap: 8px; font-size: 0.76rem; }
   .seat { width: auto; }
   .seat.pos-you { width: min(280px, 96%); }
-  .bubble { display: none; }
   .bj-actions { gap: 16px; }
   .book { border-right: 0; padding-right: 0; width: 100%; }
   .action-buttons { width: 100%; }
@@ -2394,7 +2421,6 @@ body.is-theater .fs-btn {
   body.is-theater .holdem-felt .seat .card { --cw: 34px; }
   body.is-theater .holdem-felt .seat-cards { margin-top: 5px; }
   body.is-theater .holdem-felt .seat-foot { margin-top: 4px; min-height: 0; }
-  body.is-theater .holdem-felt .bubble { display: none; }
   body.is-theater .holdem-felt .board-zone {
     position: static;
     grid-area: board;
