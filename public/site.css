@@ -1,0 +1,110 @@
+/* Shared look for the room's static pages: guides, about, contact, terms and
+   privacy. These are plain HTML so every crawler, including AdSense's review,
+   can read them without running the game bundle. */
+:root {
+  --bg: #120b12;
+  --panel: rgba(26, 17, 27, 0.9);
+  --line: rgba(231, 195, 116, 0.2);
+  --cream: #f7eeda;
+  --muted: #b9a7bc;
+  --body: #d6c8d8;
+  --gold: #e7c374;
+  --gold-bright: #f4d79a;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(122, 40, 82, 0.35), transparent 70%),
+    var(--bg);
+  color: var(--cream);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.65;
+}
+a { color: var(--gold-bright); }
+a:hover { color: var(--gold); }
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.site-brand { color: var(--cream); font-weight: 700; text-decoration: none; letter-spacing: 0.02em; }
+.site-brand span { color: var(--gold); }
+.site-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
+.site-nav a { color: var(--muted); text-decoration: none; }
+.site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--gold-bright); }
+.site-nav .play { color: var(--gold-bright); font-weight: 600; }
+
+main { max-width: 820px; margin: 0 auto; padding: 36px 20px 40px; }
+.kicker { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0 0 6px; font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.2; }
+.lede { margin: 0 0 26px; color: var(--muted); font-size: 1.02rem; }
+.updated { margin: 0 0 26px; color: var(--muted); font-size: 0.85rem; }
+article {
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+article + article { margin-top: 22px; }
+h2 { margin: 30px 0 8px; font-size: 1.2rem; color: var(--gold-bright); }
+article > h2:first-child { margin-top: 0; }
+h3 { margin: 20px 0 6px; font-size: 1rem; }
+p, li { color: var(--body); font-size: 0.97rem; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+strong { color: var(--cream); }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-size: 0.92rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; color: var(--body); }
+th { color: var(--cream); font-weight: 600; }
+.note {
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 12px 12px 0;
+  background: rgba(231, 195, 116, 0.07);
+}
+.note p:last-child { margin-bottom: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 4px; }
+.card { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0, 0, 0, 0.18); }
+.card h3 { margin-top: 0; }
+.card p { margin-bottom: 8px; font-size: 0.92rem; }
+.cta {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  text-decoration: none;
+  font-weight: 600;
+}
+.cta:hover { background: rgba(231, 195, 116, 0.1); }
+
+.site-footer {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 26px 20px 46px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+.site-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-bottom: 10px; }
+.site-footer a { color: var(--muted); }
+.site-footer a:hover { color: var(--gold-bright); }
+.site-footer p { margin: 4px 0; color: var(--muted); font-size: 0.82rem; }
+@media (max-width: 520px) {
+  main { padding-top: 26px; }
+  article { padding: 20px 18px; border-radius: 18px; }
+}

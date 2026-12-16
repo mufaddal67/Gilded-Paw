@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blackjack basic strategy explained · The Gilded Paw</title>
+    <meta name="description" content="The best play for every blackjack hand with six decks and dealer standing on soft 17, and the reasoning behind each rule." />
+    <link rel="canonical" href="https://gilded-paw.vercel.app/guides/blackjack-basic-strategy.html" />
+    <meta name="theme-color" content="#120b12" />
+    <meta name="google-adsense-account" content="ca-pub-4384458079001761" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="stylesheet" href="/site.css" />
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4384458079001761" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-brand" href="/">The <span>Gilded Paw</span></a>
+      <nav class="site-nav" aria-label="Site">
+        <a class="play" href="/">Play</a>
+        <a href="/guides/">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+      </nav>
+    </header>
+    <main>
+      <p class="kicker">Guide · Blackjack</p>
+      <h1>Blackjack basic strategy</h1>
+      <p class="lede">Basic strategy is the set of decisions that loses the fewest chips over time for a given set of
+      rules. It was worked out by computer simulation in the 1950s and 60s, and it still holds today.</p>
+
+      <article>
+        <h2>The key idea: think about the dealer's card</h2>
+        <p>About a third of all cards are worth ten. So when the dealer shows a <strong>2 to 6</strong>, they will
+        often have a stiff total of 12 to 16 and must draw, with a good chance of busting. When the dealer shows a
+        <strong>7 to ace</strong>, they are likely to finish on 17 or more. Almost every rule below follows from that.</p>
+
+        <h2>Hard totals (no ace counted as 11)</h2>
+        <table>
+          <tr><th>Your hand</th><th>Play</th></tr>
+          <tr><td>8 or less</td><td>Always hit.</td></tr>
+          <tr><td>9</td><td>Double against 3 to 6, otherwise hit.</td></tr>
+          <tr><td>10</td><td>Double against 2 to 9, otherwise hit.</td></tr>
+          <tr><td>11</td><td>Double against 2 to 10, hit against an ace.</td></tr>
+          <tr><td>12</td><td>Stand against 4 to 6, otherwise hit.</td></tr>
+          <tr><td>13 to 16</td><td>Stand against 2 to 6, otherwise hit.</td></tr>
+          <tr><td>17 or more</td><td>Always stand.</td></tr>
+        </table>
+
+        <h2>Soft totals (an ace counted as 11)</h2>
+        <table>
+          <tr><th>Your hand</th><th>Play</th></tr>
+          <tr><td>A-2, A-3</td><td>Double against 5 or 6, otherwise hit.</td></tr>
+          <tr><td>A-4, A-5</td><td>Double against 4 to 6, otherwise hit.</td></tr>
+          <tr><td>A-6</td><td>Double against 3 to 6, otherwise hit.</td></tr>
+          <tr><td>A-7</td><td>Double against 3 to 6, stand against 2, 7 or 8, hit against 9, 10 or ace.</td></tr>
+          <tr><td>A-8, A-9</td><td>Always stand.</td></tr>
+        </table>
+        <p>If you are not allowed to double (for example with three or more cards), hit where the table says double,
+        except soft 18, which stands.</p>
+
+        <h2>Pairs</h2>
+        <table>
+          <tr><th>Your pair</th><th>Play</th></tr>
+          <tr><td>A-A and 8-8</td><td>Always split.</td></tr>
+          <tr><td>10-10</td><td>Never split. Twenty is already a great hand.</td></tr>
+          <tr><td>9-9</td><td>Split against 2 to 9 except 7, stand against 7, 10 or ace.</td></tr>
+          <tr><td>7-7</td><td>Split against 2 to 7, otherwise hit.</td></tr>
+          <tr><td>6-6</td><td>Split against 2 to 6, otherwise hit.</td></tr>
+          <tr><td>5-5</td><td>Never split. Play it as a hard 10.</td></tr>
+          <tr><td>4-4</td><td>Split against 5 or 6, otherwise hit.</td></tr>
+          <tr><td>2-2, 3-3</td><td>Split against 2 to 7, otherwise hit.</td></tr>
+        </table>
+
+        <h2>Why some plays feel wrong</h2>
+        <h3>Hitting 16 against a 10</h3>
+        <p>Hitting 16 busts more than half the time, so it feels reckless. But standing on 16 only wins when the
+        dealer busts, which happens about a quarter of the time with a 10 showing. Both choices lose often;
+        hitting loses slightly less.</p>
+        <h3>Splitting 8s against an ace</h3>
+        <p>Sixteen is the worst hand in the game. Two hands starting with 8 are each better than one 16, even against
+        a strong dealer card, so splitting loses fewer chips than playing it out.</p>
+        <h3>Never taking insurance</h3>
+        <p>Insurance pays 2 to 1, but the dealer has a ten underneath an ace less than a third of the time. Over many
+        hands it costs more than it returns.</p>
+
+        <h2>How to use the hint at our table</h2>
+        <p>Under every hand at The Gilded Paw blackjack table, a short readout shows the basic-strategy play for
+        these exact rules. Try to make your decision first, then check. After a few sessions the chart above starts
+        to feel natural.</p>
+
+        <div class="note"><p>Basic strategy reduces the house edge but never removes it. No strategy guarantees a
+        win, and these guides are written for play-money entertainment.</p></div>
+        <a class="cta" href="/">Practise with play money</a>
+      </article>
+    </main>
+    <footer class="site-footer">
+      <nav aria-label="Footer">
+        <a href="/">Play</a>
+        <a href="/guides/">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+      </nav>
+      <p>Free play-money card games. Chips have no cash value. No purchases, no prizes, no real-money gambling.</p>
+      <p>© 2026 The Gilded Paw</p>
+    </footer>
+  </body>
+</html>

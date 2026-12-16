@@ -70,7 +70,13 @@ app.innerHTML = `
     <span>No purchases · no cash prizes</span>
     <span>Shuffles by cryptographic random</span>
     <button class="footer-link install-link" id="install-app" type="button" hidden>Add to Home Screen</button>
-    <a class="footer-link" href="/privacy.html">Privacy &amp; ads</a>
+    <nav class="footer-nav" aria-label="Site">
+      <a class="footer-link" href="/guides/">How to play</a>
+      <a class="footer-link" href="/about.html">About</a>
+      <a class="footer-link" href="/contact.html">Contact</a>
+      <a class="footer-link" href="/terms.html">Terms</a>
+      <a class="footer-link" href="/privacy.html">Privacy &amp; ads</a>
+    </nav>
   </footer>
 `
 
@@ -467,6 +473,6 @@ installFullscreen()
 registerServiceWorker()
 attachInstallLink(app.querySelector('#install-app'))
 
-// AdSense is a single tag for the whole site; ad units fill themselves in when
-// their screen paints (src/ui/adslot.js).
+// The game screens carry no ads by default (see appAdsEnabled in
+// src/lib/adsense.js); this is a no-op unless VITE_ADSENSE_APP_ADS=on.
 loadAdsense()

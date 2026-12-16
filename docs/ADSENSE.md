@@ -15,6 +15,41 @@ card still shows** in the cage, with its watch-an-ad button disabled until
 Google turns on ad breaks for the site, so the reward path is visible from day
 one.
 
+## Where ads may appear
+
+The first review came back as **"Google-served ads on screens without
+publisher-content"**. The lobby, the chip cage and the tables are game screens
+with little text, so the game no longer loads any ad code:
+
+- `index.html` (the game) carries only the `google-adsense-account` meta, no
+  ad script. `loadAdsense()` and both display units are off unless
+  `VITE_ADSENSE_APP_ADS=on`.
+- The AdSense script is only on `/guides/*` and `/about.html`, which are
+  mostly original text. Contact, terms and privacy carry the meta only.
+- If **Auto ads** is on in AdSense, it can only place ads on those pages.
+  Under Ads → By site → gilded-paw.vercel.app, leave out vignette and
+  anchor formats until approval, and do not add the game URL to any ad unit.
+- Leave `VITE_ADSENSE_APP_ADS` unset until Google approves the site for game
+  ads (H5 Games / Ad Placement API). The rewarded card in the cage stays
+  visible with its button disabled until then.
+
+## What the review crawler sees
+
+AdSense reviews the site without running much JavaScript, and a game that is
+only a bundle reads as an empty page ("low value content"). So the site ships
+plain HTML alongside the game:
+
+- `index.html` carries the `google-adsense-account` meta for publisher
+  `ca-pub-4384458079001761`, plus a short readable intro inside `#app` that
+  the game replaces when it starts.
+- `public/guides/` has five how-to-play guides; `public/about.html`,
+  `contact.html`, `terms.html` and `privacy.html` cover who runs the site,
+  how to reach them and the play-money-only rules. They share `public/site.css`.
+- `public/robots.txt` and `public/sitemap.xml` list every page.
+
+Every page states that chips are free play money with no cash value, no
+purchases and no prizes, so the site is not mistaken for real-money gambling.
+
 ## What is already in the repository
 
 | File | What it does |

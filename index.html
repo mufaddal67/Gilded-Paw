@@ -5,9 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="The Gilded Paw: play-money blackjack, Texas Hold'em and five-card draw against a computer, with real card maths and a very smug cat dealer." />
     <meta name="theme-color" content="#15110d" />
-    <link rel="preconnect" href="https://pagead2.googlesyndication.com" />
-    <link rel="preconnect" href="https://googleads.g.doubleclick.net" />
-    <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -15,10 +12,31 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Gilded Paw" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <title>The Gilded Paw · Card Room</title>
+    <meta name="google-adsense-account" content="ca-pub-4384458079001761" />
+    <link rel="canonical" href="https://gilded-paw.vercel.app/" />
+    <title>The Gilded Paw · Free play-money blackjack and poker</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown until the game bundle starts, and readable by crawlers that do
+           not run JavaScript. src/main.js replaces it with the card room. -->
+      <main class="static-intro">
+        <h1>The Gilded Paw · Card Room</h1>
+        <p>Free, play-money blackjack, Texas Hold'em and five-card draw in your browser. Play against a smug cat
+        dealer and a table of computer regulars, or invite friends to an online table. Chips are free, cannot be
+        bought and have no cash value. There are no prizes and no real-money gambling.</p>
+        <h2>Learn the games</h2>
+        <ul>
+          <li><a href="/guides/blackjack.html">How to play blackjack</a></li>
+          <li><a href="/guides/blackjack-basic-strategy.html">Blackjack basic strategy</a></li>
+          <li><a href="/guides/texas-holdem.html">How to play Texas Hold'em</a></li>
+          <li><a href="/guides/five-card-draw.html">How to play five-card draw</a></li>
+          <li><a href="/guides/poker-hand-rankings.html">Poker hand rankings</a></li>
+        </ul>
+        <p><a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+        <noscript><p>The card tables need JavaScript. The guides above work without it.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
