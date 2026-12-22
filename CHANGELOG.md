@@ -9,6 +9,11 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- On a phone the lobby's burgundy sign now reads as a centred poster: the
+  title, blurb, balance and both buttons (Deal me in, Collect daily chips) sit
+  on the middle line of the screen instead of hugging the left edge. The
+  centring applies at 760 px and below, so the two-column desktop hero is
+  unchanged. (`src/style.css`)
 - Bot banter moved out of the result panel and into comic speech bubbles over
   the bots' faces (the dealer cat, Rusty Fox, and the Hold'em seats), so it
   reads like the table talking rather than a caption on the score. A bubble

@@ -1681,7 +1681,12 @@ input[type='range'] { flex: 1; min-width: 130px; accent-color: var(--gold); heig
     background: linear-gradient(180deg, rgba(42, 34, 25, 0.97), rgba(25, 20, 15, 0.98));
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
   }
+  /* On a phone the burgundy sign is a poster: the name, the blurb, the
+     balance and the buttons all sit on the centre line of the screen. */
   .hero { padding: 26px 20px 28px; }
+  .hero-copy { text-align: center; }
+  .hero .lede, .hero .hero-balance { margin-inline: auto; }
+  .hero-actions { justify-content: center; }
   .hero-art { order: 0; min-height: 250px; }
   .nav { overflow-x: auto; scrollbar-width: none; }
   .nav::-webkit-scrollbar { display: none; }
