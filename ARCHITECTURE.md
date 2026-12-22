@@ -54,7 +54,9 @@ test/                 `bun test`: the server engines and the API, no browser
   blackjack.test.js   ace values, naturals, dealer rules, payouts
   api.test.js         createApp() on in-memory bun:sqlite, accounts' chips
 
-worker/index.js       Freebuff Sites worker that serves dist/
+worker/index.js       Freebuff Sites worker that serves dist/ (and /ads.txt)
+vite.config.js        Vite dev proxy + the plugin that emits and checks dist/ads.txt
+server/adstxt.js      the /ads.txt publisher line, shared by every host
 deploy.json           Sites deployment manifest
 ```
 
@@ -272,8 +274,12 @@ reads three Vite variables and injects the AdSense tag once per page:
 
 `src/ui/adslot.js` renders `<ins class="adsbygoogle">` for a configured slot, and
 `wireAdSlots(root)` pushes it after the screen paints — SPA screens re-mount, so
-each unit is pushed exactly once. With no client id the units render nothing;
-there is no fake ad in the production build.
+each unit is pushed exactly once. The game shell loads no ad code unless
+`VITE_ADSENSE_APP_ADS=on` (AdSense rejected ads on screens without publisher
+content), so the display units appear only when that is set alongside the
+client and slot ids. With no client id the units render nothing; there is no
+fake ad in the production build. The static guides and About page carry the
+AdSense script instead.
 
 Rewarded chips use Google's Ad Placement API (`window.adBreak`), the supported
 way to pay a player for watching an ad on the web:
@@ -294,7 +300,10 @@ Notes for the live build:
 - Load and show the break only after the player taps the button.
 - The daily cap (five) lives in `economy.js`; keep it there so the UI and the
   payout cannot disagree.
-- `public/ads.txt` authorises the publisher; fill it in before requesting review.
+- `/ads.txt` authorises the publisher. Its only copy is `server/adstxt.js`;
+  `vite.config.js` emits `dist/ads.txt` on every build (and fails the build if
+  it is missing), `worker/index.js` answers `/ads.txt` from it too, and the dev
+  server serves it. Never keep a second copy in `public/`.
 - Never encourage ad clicks — the room only pays for a watched rewarded break.
 - Nothing here charges money or pays out cash; the cage is play money only.
 

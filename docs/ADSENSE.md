@@ -58,7 +58,7 @@ purchases and no prizes, so the site is not mistaken for real-money gambling.
 | `src/ui/adslot.js` | Renders an `<ins class="adsbygoogle">` unit and pushes it after paint |
 | `src/ui/cage.js` | Ad card in the chip cage + the rewarded-chips button |
 | `src/ui/lobby.js` | Lobby banner unit |
-| `public/ads.txt` | The publisher authorisation file AdSense asks for |
+| `server/adstxt.js` | The publisher authorisation line; `vite.config.js` emits it as `/ads.txt` on every build |
 | `public/privacy.html` | A crawlable privacy policy page for the review |
 | `.env.example` | The three variables to fill in |
 
@@ -70,16 +70,20 @@ purchases and no prizes, so the site is not mistaken for real-money gambling.
 
 2. **Add the site.** Sites → Add site → `gilded-paw.vercel.app`.
    AdSense asks you to verify ownership. The easiest route here is the **ads.txt
-   snippet** it offers, because this repository already ships the file:
-   open `public/ads.txt`, uncomment the last line and paste your publisher id
-   (drop the `ca-` prefix), then deploy.
+   snippet** it offers, because every build writes the file for you:
+   `server/adstxt.js` holds the publisher line (already set to
+   `pub-4384458079001761`). `vite.config.js` emits it as `/ads.txt` on every
+   build and fails the build if `dist/ads.txt` is missing, `worker/index.js`
+   answers `/ads.txt` from the same value, and the dev server serves it too.
+   A push cannot drop the file, so there is nothing to keep in `public/`.
 
    ```
-   google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0
+   google.com, pub-4384458079001761, DIRECT, f08c47fec0942fa0
    ```
 
-   Check it is live at <https://gilded-paw.vercel.app/ads.txt> before asking
-   AdSense to verify. If you would rather use the meta-tag route, set
+   Change the publisher id in `server/adstxt.js` if the account changes, then
+   deploy. Check it is live at <https://gilded-paw.vercel.app/ads.txt> before
+   asking AdSense to verify. If you would rather use the meta-tag route, set
    `VITE_ADSENSE_CLIENT` (step 4) and deploy — the app injects
    `<meta name="google-adsense-account">` for you.
 

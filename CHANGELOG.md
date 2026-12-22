@@ -9,6 +9,18 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- `/ads.txt` is now generated from the code instead of living as a loose file in
+  `public/`, so a push or a cleanup cannot drop the publisher authorisation
+  AdSense checks (the live file already returned 200, and no commit had removed
+  it, but a static copy was one stray delete away from breaking verification).
+  `server/adstxt.js` holds the one line for `pub-4384458079001761`;
+  `vite.config.js` emits `dist/ads.txt` on every build and fails the build when
+  the file is missing, the dev server serves `/ads.txt`, and `worker/index.js`
+  answers `/ads.txt` even if the built asset is absent. Game screens still load
+  no AdSense code — `VITE_ADSENSE_APP_ADS` is unset in production — so ads stay
+  on the guides and About page only. (`server/adstxt.js`, `vite.config.js`,
+  `worker/index.js`, `test/ads.test.js`, `docs/ADSENSE.md`, `ARCHITECTURE.md`,
+  `README.md`)
 - On a phone the lobby's burgundy sign now reads as a centred poster: the
   title, blurb, balance and both buttons (Deal me in, Collect daily chips) sit
   on the middle line of the screen instead of hugging the left edge. The

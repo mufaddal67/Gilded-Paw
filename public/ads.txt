@@ -1,3 +1,0 @@
-# ads.txt for The Gilded Paw: https://gilded-paw.vercel.app
-# Authorises Google AdSense publisher pub-4384458079001761 to sell ads on this site.
-google.com, pub-4384458079001761, DIRECT, f08c47fec0942fa0
