@@ -9,6 +9,15 @@ update; the commit for it is linked by message in the history.
 
 ## Unreleased
 
+- The pages that load AdSense now carry full articles instead of thin stubs: About and
+  the guide index and five guides grew from roughly 120–800 words to 835–1,603 words
+  each, with worked sample hands, odds tables, house rules and beginner mistakes, so
+  the only pages with the ad script have substantial original text for the
+  "screens without publisher-content" review. The writing is checked against the
+  room's real table settings (six-deck S17 blackjack, 10/20 Hold'em blinds, 20-chip
+  ante draw), and the five-card draw guide corrects the chance of improving a single
+  pair (about 1 in 4, not 1 in 3.5). (`public/about.html`, `public/guides/*.html`,
+  `public/sitemap.xml`, `docs/ADSENSE.md`)
 - `/ads.txt` is now generated from the code instead of living as a loose file in
   `public/`, so a push or a cleanup cannot drop the publisher authorisation
   AdSense checks (the live file already returned 200, and no commit had removed

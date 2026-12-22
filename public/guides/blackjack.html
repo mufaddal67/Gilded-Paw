@@ -33,6 +33,9 @@
         <p>You play against the dealer, not against other players. Your aim is to finish with a hand worth more than
         the dealer's without going over 21. If you go over 21 you <strong>bust</strong> and lose straight away, even
         if the dealer busts later.</p>
+        <p>That last point is the whole game in one sentence. The dealer does not have to beat your hand; the dealer
+        only has to make a total while you fail to make one. This is why you will sometimes see a round where the
+        dealer draws a ten and busts, but you already lost because you drew a ten on 16. The order of play matters.</p>
 
         <h2>Card values</h2>
         <table>
@@ -44,6 +47,9 @@
         <p>Suits do not matter. A hand with an ace counted as 11 is called <strong>soft</strong>, because it cannot
         bust on the next card: ace-6 is "soft 17". A hand with no ace, or with every ace counted as 1, is
         <strong>hard</strong>.</p>
+        <p>You do not have to announce how an ace is counted. The value is always the best legal one: ace-6 is 17,
+        and if you draw a 9 it becomes 16 rather than 26. A hand with two aces starts as soft 12; draw a 10 and it
+        becomes hard 12.</p>
 
         <h2>How a round works</h2>
         <ol>
@@ -65,7 +71,8 @@
         <p>Keep your total and end your turn.</p>
         <h3>Double down</h3>
         <p>Double your bet on your first two cards and take exactly one more card. It is strongest when you hold 10
-        or 11 against a weak dealer card.</p>
+        or 11 against a weak dealer card. You cannot double after taking a hit, and you cannot take more than one
+        card after doubling. At our table, doubling is also allowed after a split.</p>
         <h3>Split</h3>
         <p>If your first two cards have the same value, you can split them into two separate hands, adding a second
         bet equal to the first. Each hand then gets a new second card and is played on its own. At our table you can
@@ -78,6 +85,9 @@
         <h2>Blackjack, or a "natural"</h2>
         <p>An ace with any ten-value card as your first two cards is a <strong>blackjack</strong>. It beats any other
         21 and pays 3 to 2: a 100-chip bet wins 150. If the dealer also has blackjack, it is a push.</p>
+        <p>A 21 made with three or more cards is just a 21. It wins against the dealer's 20, but it loses to a
+        two-card blackjack. For the same reason, a 21 formed after splitting is paid as an ordinary win rather than
+        at 3:2.</p>
 
         <h2>The house rules at The Gilded Paw</h2>
         <ul>
@@ -87,12 +97,66 @@
           <li>Double down on any first two cards, including after a split.</li>
           <li>Split up to four hands. Split aces take one card each.</li>
           <li>Every shuffle uses the browser's cryptographic random number generator.</li>
+          <li>At the online table, the cards are dealt by the server and the hole card stays hidden until the round
+          ends, and a 45-second clock stands your hand if you run out of time.</li>
         </ul>
+
+        <h2>A sample hand</h2>
+        <p>You bet 100 chips and are dealt 8 and 8. The dealer shows a 6. That pair is a good one, so you split:
+        you add another 100 chips and now play two separate hands, each starting with an 8.</p>
+        <p>The first hand gets a 3, making 11. You double, adding 100 more chips, and take one card: a 10. That hand
+        finishes on 21. The second hand gets a 9, making 17, and you stand. You now have 300 chips riding on the
+        round.</p>
+        <p>The dealer turns over the hole card: a 10. The dealer has 16 and must draw. The next card is a 9, so the
+        dealer busts on 25. Both of your hands win: the doubled hand returns 400 chips and the standing hand returns
+        200, for 600 back on 300 staked and a profit of 300.</p>
+        <p>Notice what the split did. Played as a single 16 against a 6, you would probably have stood and hoped the
+        dealer busted. Splitting turned one awkward hand into an 11 and a 17, both of which beat a dealer bust. That
+        is why the strategy chart asks you to split 8s.</p>
 
         <h2>Why the house has an edge</h2>
         <p>You act first. If you bust, you lose even when the dealer would have busted too. That single rule gives
         the house its advantage. Good decisions shrink it to around half a percent with these rules, but never to
         zero, which is a good reason to treat blackjack as entertainment.</p>
+        <p>The dealer also follows fixed rules. You can gain from knowing those rules: a dealer showing 4, 5 or 6
+        must draw from a weak total and will bust more often than not, while a dealer showing 10 has a good chance
+        of finishing on 20 without drawing at all.</p>
+
+        <h2>Common beginner mistakes</h2>
+        <ul>
+          <li><strong>Taking insurance every time.</strong> It feels like protection against a blackjack, but the
+          dealer has a ten in the hole less than a third of the time, and insurance pays only 2 to 1.</li>
+          <li><strong>Standing on 12 against a 2 or 3.</strong> Those are the dealer's worst cards; they still make
+          a hand often enough that hitting 12 loses less over time.</li>
+          <li><strong>Splitting 10s.</strong> A total of 20 is one of the best hands you can hold. Splitting throws
+          it away for two uncertain hands.</li>
+          <li><strong>Treating soft 17 like a finished hand.</strong> A-6 is 7 or 17. Because it cannot bust on one
+          card, the strategy chart hits it against most dealer cards and doubles it against 3 to 6.</li>
+          <li><strong>Playing your hand without looking at the up card.</strong> The dealer's card decides whether
+          you are trying to make a hand or trying to make the dealer bust.</li>
+          <li><strong>Chasing losses with bigger bets.</strong> The chips are play money, but the habit is worth
+          avoiding. Decide your bet before the cards come out, not after a loss.</li>
+        </ul>
+
+        <h2>Card counting, briefly</h2>
+        <p>Card counting is a way of keeping track of which cards have already been dealt. Because low cards help the
+        dealer and high cards help the player, a counter raises their bet when many small cards are gone. It is not
+        cheating: it uses only the cards everyone can see. But it is a lot of work for a small edge, and a six-deck
+        shoe cut at 75% gives the counter only a short stretch of favourable hands before the shuffle. For a
+        play-money room, the practical takeaway is simpler: learn basic strategy well, and the game will feel
+        fairer and more enjoyable without any counting at all.</p>
+
+        <h2>Words you will see at the table</h2>
+        <ul>
+          <li><strong>Shoe:</strong> the holder that deals from six shuffled decks.</li>
+          <li><strong>Up card:</strong> the dealer's face-up card.</li>
+          <li><strong>Hole card:</strong> the dealer's face-down card.</li>
+          <li><strong>Stiff hand:</strong> a total of 12 to 16, which must draw or stand on a shaky number.</li>
+          <li><strong>Soft hand:</strong> a hand with an ace counted as 11.</li>
+          <li><strong>Bust:</strong> going over 21.</li>
+          <li><strong>Push:</strong> a tied hand; your bet is returned.</li>
+          <li><strong>Natural:</strong> a two-card blackjack.</li>
+        </ul>
 
         <h2>Next steps</h2>
         <p>Learn the best play for every hand in our <a href="/guides/blackjack-basic-strategy.html">basic strategy

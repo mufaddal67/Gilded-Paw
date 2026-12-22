@@ -71,6 +71,42 @@
           <tr><td>2-2, 3-3</td><td>Split against 2 to 7, otherwise hit.</td></tr>
         </table>
 
+        <h2>How the chart is worked out</h2>
+        <p>Every row above comes from comparing expected results, not from folklore. For each player total and each
+        dealer up card, a computer deals out the remaining cards millions of times and measures the average return
+        from hitting, standing, doubling and splitting. The choice with the highest average return becomes the rule.
+        For example, the chart says to stand on 16 against a 6 and hit 16 against a 10 because those two choices,
+        played out many times, lose less than the alternative on average.</p>
+        <p>The results depend on the rules. A single-deck game, a dealer who hits soft 17, or a rule that bans
+        doubling after a split can move a few boxes. The charts here are for The Gilded Paw's game: six decks,
+        dealer stands on all 17s, double after split allowed, blackjack pays 3:2. That is why the hint at the table
+        can be trusted as it stands.</p>
+
+        <h2>Dealer bust chances by up card</h2>
+        <table>
+          <tr><th>Dealer shows</th><th>Approximate chance of busting</th></tr>
+          <tr><td>2</td><td>35%</td></tr>
+          <tr><td>3</td><td>38%</td></tr>
+          <tr><td>4</td><td>40%</td></tr>
+          <tr><td>5</td><td>43%</td></tr>
+          <tr><td>6</td><td>42%</td></tr>
+          <tr><td>7</td><td>26%</td></tr>
+          <tr><td>8</td><td>24%</td></tr>
+          <tr><td>9</td><td>23%</td></tr>
+          <tr><td>10</td><td>21%</td></tr>
+          <tr><td>Ace</td><td>12%</td></tr>
+        </table>
+        <p>These are rounded figures for a six-deck game where the dealer stands on soft 17. Numbers like these are
+        behind most of the strategy chart. They also explain why a 7 is the dividing line: below it the dealer
+        busts often enough that letting them draw is profitable, and above it you should assume they will make a
+        hand and act accordingly.</p>
+
+        <h2>Why soft hands are different</h2>
+        <p>A soft hand has an ace counted as 11, so it has a safety net: one high card turns the ace into a 1 instead
+        of busting you. A-6 is 7 or 17, and drawing a 10 gives you a hard 17 rather than a lost hand. That extra
+        life is why the chart doubles soft hands against weak dealer cards and keeps hitting soft hands against
+        strong ones. Standing on soft 17 in particular throws away a free chance to improve.</p>
+
         <h2>Why some plays feel wrong</h2>
         <h3>Hitting 16 against a 10</h3>
         <p>Hitting 16 busts more than half the time, so it feels reckless. But standing on 16 only wins when the
@@ -82,11 +118,36 @@
         <h3>Never taking insurance</h3>
         <p>Insurance pays 2 to 1, but the dealer has a ten underneath an ace less than a third of the time. Over many
         hands it costs more than it returns.</p>
+        <h3>Doubling 9 against a 3</h3>
+        <p>Doubling puts more chips on the table when you are only a slight favourite to make a good hand. The chart
+        still says double because the dealer's 3 busts often enough that the extra bet wins more than it loses over
+        time. It is a small edge on a single hand and a real one over thousands.</p>
+
+        <h2>How much does basic strategy help?</h2>
+        <p>With these rules, a player who follows the chart faces a house edge of about half a percent. A player who
+        plays by instinct, takes insurance and stands on stiff hands often faces an edge several times larger. The
+        chart does not tell you which card is coming next, and it cannot turn a losing session into a winning one.
+        What it does is make each decision the best average choice, which is all a player can control.</p>
+        <p>It also makes bad beats easier to accept. If you hit 16 against a 10, draw a picture card and bust, you
+        made the right play and the cards did not fall your way. That is the whole game, and in a play-money room it
+        is part of the fun.</p>
 
         <h2>How to use the hint at our table</h2>
         <p>Under every hand at The Gilded Paw blackjack table, a short readout shows the basic-strategy play for
         these exact rules. Try to make your decision first, then check. After a few sessions the chart above starts
         to feel natural.</p>
+
+        <h2>A short practice routine</h2>
+        <ol>
+          <li><strong>Week one:</strong> play short sessions and make your own choice before reading the hint. Look
+          at the hint only after you decide.</li>
+          <li><strong>Week two:</strong> cover the hint and check how many hands you got right at the end of a
+          session. Do not worry about the number; the point is to notice the patterns.</li>
+          <li><strong>Week three:</strong> test yourself on the tricky plays: 12 against 2, 16 against 10, soft 18,
+          and splitting 9s against a 7.</li>
+        </ol>
+        <p>There is no test to pass and no prize for a perfect session. The reward is a game where your choices hold
+        up and the cards feel less mysterious.</p>
 
         <div class="note"><p>Basic strategy reduces the house edge but never removes it. No strategy guarantees a
         win, and these guides are written for play-money entertainment.</p></div>

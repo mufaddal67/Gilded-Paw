@@ -45,6 +45,13 @@ plain HTML alongside the game:
 - `public/guides/` has five how-to-play guides; `public/about.html`,
   `contact.html`, `terms.html` and `privacy.html` cover who runs the site,
   how to reach them and the play-money-only rules. They share `public/site.css`.
+- The seven pages that load the ad script (About, the guide index and the five
+  guides) each carry 800–1,600 words of original text: worked sample hands, odds
+  tables, house rules and beginner mistakes, checked against the games' own
+  settings. Keep them above that rough floor when editing; a one-paragraph page
+  with an ad script is the thin screen this reason is about.
+- `test/ads.test.js` also checks that each ad page still has a real article, so
+  a rewrite cannot silently turn one back into a stub.
 - `public/robots.txt` and `public/sitemap.xml` list every page.
 
 Every page states that chips are free play money with no cash value, no

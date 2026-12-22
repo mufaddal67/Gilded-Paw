@@ -25,4 +25,36 @@ describe('game screens stay free of AdSense code', () => {
     expect(html).not.toContain('adsbygoogle.js')
     expect(html).toContain('google-adsense-account')
   })
+
+  test('only the guides and About load the ad script', () => {
+    for (const path of ['index.html', 'public/contact.html', 'public/terms.html', 'public/privacy.html']) {
+      expect(readFileSync(join(root, path), 'utf8')).not.toContain('adsbygoogle.js')
+    }
+  })
+})
+
+describe('ad pages carry original content for review', () => {
+  const adPages = [
+    'public/about.html',
+    'public/guides/index.html',
+    'public/guides/blackjack.html',
+    'public/guides/blackjack-basic-strategy.html',
+    'public/guides/texas-holdem.html',
+    'public/guides/five-card-draw.html',
+    'public/guides/poker-hand-rankings.html',
+  ]
+
+  const articleWords = (html) => {
+    const article = html.slice(html.indexOf('<article>'), html.lastIndexOf('</article>'))
+    return article.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').trim().split(/\s+/).filter(Boolean).length
+  }
+
+  for (const path of adPages) {
+    test(`${path} loads AdSense and has a full article`, () => {
+      const html = readFileSync(join(root, path), 'utf8')
+      expect(html).toContain('adsbygoogle.js')
+      expect(html).toContain('google-adsense-account')
+      expect(articleWords(html)).toBeGreaterThanOrEqual(700)
+    })
+  }
 })
